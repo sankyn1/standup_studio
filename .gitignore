@@ -1,0 +1,30 @@
+# Secrets and local settings (.env.example is the shared template)
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Made on your computer by the app
+# output = videos, uploads, thumbnails; drafts = unfinished characters;
+# voices = Piper models (about 60 MB each), downloaded on first use
+output/
+drafts/
+voices/
+*.mp4
+*.log
+
+# Local backups
+_backup_*/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

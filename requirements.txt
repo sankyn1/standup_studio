@@ -1,0 +1,11 @@
+numpy
+opencv-python-headless
+pillow
+imageio-ffmpeg
+playwright
+fastapi
+uvicorn
+python-multipart
+piper-tts>=1.9
+# Optional, for the more exact "Whisper" caption timing (downloads a model on first use):
+# faster-whisper

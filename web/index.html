@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Standup Studio</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='8' y='2' width='8' height='13' rx='4' fill='%23ff4fa3'/%3E%3Cpath d='M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8' stroke='%23ffb84d' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="maker.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5"/></symbol>
+  <symbol id="i-face" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M8.5 14.5a4.5 4.5 0 0 0 7 0"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</svg>
+
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="#create"><svg class="ic"><use href="#i-mic"/></svg><span>Standup Studio</span></a>
+    <nav class="tabs" aria-label="Main">
+      <a href="#create" data-tab="create"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Create</a>
+      <a href="#characters" data-tab="characters"><svg class="ic" aria-hidden="true"><use href="#i-face"/></svg>Characters</a>
+      <a href="#library" data-tab="library"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg>Library <span class="count" id="libCount" hidden></span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="wrap" tabindex="-1">
+
+  <!-- ================= CREATE ================= -->
+  <section id="view-create" class="view">
+    <div class="hero">
+      <h1>Turn your set into a Reel</h1>
+      <p>Add your audio and script, or just the script and let a voice on this computer read it. Get a captioned, lip-synced vertical video.</p>
+    </div>
+
+    <div class="layout">
+      <div class="steps">
+
+        <section class="card" aria-labelledby="h-audio">
+          <div class="card-head">
+            <span class="num" id="n1">1</span>
+            <h2 id="h-audio">Audio and script</h2>
+            <button type="button" class="btn ghost small" id="btnExample" hidden>Try the example</button>
+          </div>
+          <fieldset class="field">
+            <legend class="sr">Where the audio comes from</legend>
+            <div class="seg">
+              <label><input type="radio" name="source" value="file" checked><span><strong>Use my audio</strong><small>ElevenLabs or any recording</small></span></label>
+              <label><input type="radio" name="source" value="voice"><span><strong>Make it from my script</strong><small>A Hindi voice on this computer</small></span></label>
+            </div>
+          </fieldset>
+          <div class="grid2" id="voiceOpts" hidden>
+            <label class="field"><span>Voice</span><select id="voice"></select><small id="voiceNote"></small></label>
+            <label class="field"><span>Speaking speed</span>
+              <select id="speed"><option value="slow">Slow</option><option value="normal" selected>Normal</option><option value="fast">Fast</option></select></label>
+          </div>
+          <label class="drop" id="drop" for="audioInput">
+            <input type="file" id="audioInput" accept="audio/*,.mp3,.wav,.m4a,.ogg,.aac,.flac" class="sr">
+            <svg class="ic big" aria-hidden="true"><use href="#i-upload"/></svg>
+            <strong id="dropTitle">Choose your audio</strong>
+            <span id="dropSub">or drop an mp3 / wav here</span>
+          </label>
+          <audio id="player" controls hidden></audio>
+          <label class="field" for="script">
+            <span><b id="scriptLabel">Script you used</b> <em>[tags] pick the expressions</em></span>
+            <textarea id="script" rows="8" placeholder="[deadpan] Paste your script here..."></textarea>
+          </label>
+        </section>
+
+        <section class="card" aria-labelledby="h-char">
+          <div class="card-head"><span class="num" id="n2">2</span><h2 id="h-char">Character</h2></div>
+          <div class="chars" id="chars" role="radiogroup" aria-labelledby="h-char"></div>
+          <p class="hint">Expressions</p>
+          <ul class="exprs" id="exprStrip"></ul>
+        </section>
+
+        <section class="card" aria-labelledby="h-cap">
+          <div class="card-head"><span class="num" id="n3">3</span><h2 id="h-cap">Captions</h2></div>
+
+          <fieldset class="field" id="timingField">
+            <legend>Timing method</legend>
+            <div class="seg">
+              <label><input type="radio" name="mode" value="pauses" checked><span><strong>Pauses</strong><small>Fast, nothing extra to install</small></span></label>
+              <label><input type="radio" name="mode" value="whisper"><span><strong>Whisper</strong><small>More exact, needs faster-whisper</small></span></label>
+            </div>
+          </fieldset>
+          <div class="grid2" id="whisperOpts" hidden>
+            <label class="field"><span>Whisper model</span>
+              <select id="wmodel"><option>tiny</option><option>base</option><option selected>small</option><option>medium</option></select></label>
+            <label class="field"><span>Spoken language</span>
+              <select id="lang"><option value="hi" selected>Hindi</option><option value="en">English</option><option value="auto">Auto detect</option></select></label>
+          </div>
+          <label class="field"><span>Max characters per caption <output id="maxOut">46</output></span>
+            <input type="range" id="maxChars" min="24" max="70" step="2" value="46"></label>
+
+          <button type="button" class="btn primary block" id="btnAnalyze">Create captions</button>
+          <p class="msg" id="analyzeMsg" role="alert" hidden></p>
+          <p class="hint" id="staleHint" role="status" hidden>The script or voice changed. Make the voice again to hear the change.</p>
+
+          <div id="capArea" hidden>
+            <div class="cap-bar">
+              <p id="capSummary" role="status"></p>
+              <label class="field inline"><span>Shift all <output id="offsetOut">0.00s</output></span>
+                <input type="range" id="offset" min="-1.5" max="1.5" step="0.05" value="0"></label>
+            </div>
+            <ol class="caps" id="caps"></ol>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="h-opt">
+          <details>
+            <summary><span class="num">+</span><h2 id="h-opt">Video options</h2></summary>
+            <label class="field"><span>Neon sign text <em>blank = none</em></span><input type="text" id="sign" value="ROAST NIGHT"></label>
+            <label class="field"><span>End card text <em>blank = none</em></span><input type="text" id="endText" value="Tag the friend who needs to hear this"></label>
+            <label class="check"><input type="checkbox" id="spoilerOn"><span>Show a spoiler tag at the start</span></label>
+            <label class="field" id="spoilerField" hidden><span>Spoiler tag text</span><input type="text" id="spoilerText" value="SPOILER ALERT"></label>
+            <label class="field"><span>Seconds after the audio ends <output id="tailOut">2.4s</output></span>
+              <input type="range" id="tail" min="0" max="5" step="0.2" value="2.4"></label>
+            <label class="field"><span>Parallel workers <output id="workersOut">2</output></span>
+              <input type="range" id="workers" min="1" max="8" step="1" value="2">
+              <small>More is faster but uses about 1 GB of memory each.</small></label>
+          </details>
+        </section>
+      </div>
+
+      <aside class="stage" aria-label="Preview and render">
+        <div class="phone">
+          <span class="neon" id="neon">ROAST NIGHT</span>
+          <img id="stageImg" alt="">
+          <p class="bubble" id="stageCap">Your caption shows here</p>
+          <video id="stageVideo" controls playsinline hidden></video>
+        </div>
+
+        <div class="progress" id="progress" hidden>
+          <div class="bar"><i id="barFill"></i></div>
+          <p role="status"><span id="progressMsg">Starting</span><b id="progressPct">0%</b></p>
+        </div>
+        <p class="msg" id="renderMsg" role="alert" hidden></p>
+
+        <div class="actions">
+          <button type="button" class="btn primary block" id="btnFull" disabled>Render full video</button>
+          <button type="button" class="btn block" id="btnPreview" disabled>Render 12-second preview</button>
+          <a class="btn good block" id="btnDownload" hidden><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download video</a>
+        </div>
+        <p class="hint center" id="renderHint">Create captions to unlock rendering.</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= CHARACTERS ================= -->
+  <section id="view-characters" class="view" hidden>
+    <p class="msg" id="mkMsg" role="alert" hidden></p>
+
+    <div id="mkHome">
+      <div class="hero lib-head">
+        <div><h1>Characters</h1><p>Make a new comedian, or add expressions to one you have.</p></div>
+        <button type="button" class="btn primary" id="mkNew">Make a character</button>
+      </div>
+      <ul class="mk-cards" id="mkChars"></ul>
+      <div id="mkDraftsBox" hidden>
+        <h2 class="mk-sub">Unfinished</h2>
+        <ul class="mk-drafts" id="mkDrafts"></ul>
+      </div>
+    </div>
+
+    <div id="mkEditor" hidden>
+      <div class="hero lib-head">
+        <div><h1 id="mkTitle">New character</h1><p>Your work is saved as you go.</p></div>
+        <button type="button" class="btn" id="mkBack">All characters</button>
+      </div>
+      <nav class="mk-steps" aria-label="Steps">
+        <button type="button" data-step="1">1. Describe</button>
+        <button type="button" data-step="2">2. Prompts</button>
+        <button type="button" data-step="3">3. Images</button>
+        <button type="button" data-step="4">4. Face</button>
+        <button type="button" data-step="5">5. Test and save</button>
+      </nav>
+
+      <section class="card mk-panel" data-panel="1">
+        <label class="field"><span>Name</span><input type="text" id="mkName" maxlength="60" placeholder="Chacha ji"></label>
+        <label class="field" id="mkDescField"><span>What do they look like?</span>
+          <textarea id="mkDesc" rows="3" maxlength="500" placeholder="an angry uncle with a thick moustache, round glasses and a white kurta"></textarea></label>
+        <label class="check" id="mkKeyField"><input type="checkbox" id="mkKey"><span>The character wears green (use a magenta background instead)</span></label>
+      </section>
+
+      <section class="card mk-panel" data-panel="2" hidden>
+        <p class="mk-lead">Use an AI image tool that can edit a picture you attach, such as ChatGPT or Gemini.
+          <strong>Make the base image first, then attach it for every other expression</strong>, so the face stays the same.</p>
+        <div class="mk-existing" id="mkExisting" hidden>
+          <p>This character already exists. Attach its base image to your AI tool.</p>
+          <a class="btn small" id="mkBaseDl" download="deadpan.png"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download base image</a>
+        </div>
+        <ol class="mk-prompts" id="mkPrompts"></ol>
+      </section>
+
+      <section class="card mk-panel" data-panel="3" hidden>
+        <p class="mk-lead">Upload each picture you generated. Only the base (deadpan) is required; the rest can be added later.</p>
+        <ul class="mk-slots" id="mkSlots"></ul>
+        <input type="file" id="mkFile" accept="image/png,image/jpeg,image/webp" class="sr" tabindex="-1" aria-hidden="true">
+      </section>
+
+      <section class="card mk-panel" data-panel="4" hidden>
+        <p class="mk-lead">Mark the face on <strong>deadpan</strong> first. The others copy it; open each one and drag anything that is off.</p>
+        <div class="mk-tabs" id="mkExprTabs" role="group" aria-label="Expression to mark"></div>
+        <div class="mk-face">
+          <div>
+            <div class="mk-tools">
+              <label class="field inline"><span>Zoom</span><input type="range" id="mkZoom" min="1" max="3" step="0.25" value="1.5"></label>
+              <button type="button" class="btn small" id="mkPick" aria-pressed="false">Pick skin colour</button>
+              <span class="mk-swatch" id="mkSwatch" title="Skin colour used when blinking"></span>
+            </div>
+            <div class="mk-scroll" id="mkScroll"><canvas id="mkCanvas" width="768" height="1376" tabindex="0"
+              aria-label="Face marking. Press Tab-selected handle with number keys, then move with the arrow keys."></canvas></div>
+            <p class="hint">Drag the dots. Keyboard: click the picture, press N for the next dot, then use the arrow keys (Shift = bigger steps).</p>
+          </div>
+          <div class="mk-side">
+            <ul class="mk-legend">
+              <li><i style="background:#ffb84d"></i>Mouth: left end, middle, right end</li>
+              <li><i style="background:#3dd7ff"></i>Eyes: centre dot moves, edge dot resizes</li>
+              <li id="mkHeadLegend"><i style="background:#3ddc97"></i>Head box: around the whole head and chin</li>
+            </ul>
+            <label class="check"><input type="checkbox" id="mkBlink"><span>This face blinks</span></label>
+            <label class="field"><span>Mouth opening <output id="mkOpenOut"></output></span><input type="range" id="mkOpen" min="8" max="60" step="1"></label>
+            <button type="button" class="btn small block" id="mkReset" hidden>Use the base marks again</button>
+            <p class="hint">Closed, open and blinking, as the video draws it:</p>
+            <img id="mkPreview" class="mk-preview" alt="Preview of the mouth closed, open and the eyes blinking">
+          </div>
+        </div>
+      </section>
+
+      <section class="card mk-panel" data-panel="5" hidden>
+        <p class="mk-lead" id="mkSummary"></p>
+        <button type="button" class="btn" id="mkTest">Make a test video</button>
+        <video id="mkVideo" class="mk-video" controls playsinline hidden></video>
+        <button type="button" class="btn primary block" id="mkSave">Save character</button>
+      </section>
+
+      <div class="mk-nav">
+        <button type="button" class="btn" id="mkPrev">Back</button>
+        <button type="button" class="btn primary" id="mkNext">Next</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= LIBRARY ================= -->
+  <section id="view-library" class="view" hidden>
+    <div class="hero lib-head">
+      <div>
+        <h1>Your videos</h1>
+        <p id="libSub">Everything you have rendered, newest first.</p>
+      </div>
+      <div class="chips" role="group" aria-label="Filter videos">
+        <button type="button" data-filter="all" aria-pressed="true">All</button>
+        <button type="button" data-filter="full" aria-pressed="false">Full</button>
+        <button type="button" data-filter="preview" aria-pressed="false">Previews</button>
+      </div>
+    </div>
+    <p class="msg" id="libMsg" role="alert" hidden></p>
+    <ul class="library" id="library"></ul>
+    <div class="empty" id="libEmpty" hidden>
+      <svg class="ic big" aria-hidden="true"><use href="#i-film"/></svg>
+      <h2 id="emptyTitle">No videos yet</h2>
+      <p>Videos you render appear here, ready to watch and download.</p>
+      <a class="btn primary" href="#create">Make your first Reel</a>
+    </div>
+  </section>
+</main>
+
+<dialog id="viewer" aria-labelledby="viewerTitle">
+  <div class="viewer-head">
+    <h2 id="viewerTitle"></h2>
+    <button type="button" class="icon-btn" id="viewerClose" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+  </div>
+  <video id="viewerVideo" controls playsinline></video>
+  <a class="btn good block" id="viewerDownload"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download</a>
+</dialog>
+
+<script src="app.js"></script>
+<script src="maker.js"></script>
+</body>
+</html>

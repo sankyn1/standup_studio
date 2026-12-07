@@ -1,0 +1,516 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const state = {
+  characters: [], character: null, expr: null, file: null, audioId: null, audioUrl: null,
+  rows: [], expressions: [], fallback: {}, exampleScript: "", exampleHindi: "", voices: [], job: null, videos: [],
+  filter: "all", stopAt: null,
+};
+const SAVED = ["script", "sign", "endText", "spoilerText", "tail", "workers", "maxChars", "voice", "speed"];
+/* Changing any of these after the voice is made means the audio no longer matches. */
+const VOICE_INPUTS = ["script", "voice", "speed", "maxChars"];
+const source = () => document.querySelector('input[name="source"]:checked').value;
+const idleLabel = () => (source() === "voice" ? "Make voice and captions" : "Create captions")
+  + (state.rows.length ? " again" : "");
+
+/* ---------------------------------------------------------------- helpers */
+async function api(url, options) {
+  let res;
+  try { res = await fetch(url, options); }
+  catch { throw new Error("Cannot reach the app. Check that it is still running, then try again."); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const error = new Error(typeof data.detail === "string" ? data.detail : "Something went wrong. Check your entries and try again.");
+    error.status = res.status;
+    throw error;
+  }
+  return data;
+}
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k in node && k !== "list") node[k] = v; else node.setAttribute(k, v);
+  }
+  node.append(...children.filter((c) => c !== null && c !== undefined));
+  return node;
+}
+function icon(name) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "ic");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(ns, "use");
+  use.setAttribute("href", "#i-" + name);
+  svg.append(use);
+  return svg;
+}
+function say(id, text, ok = false) {
+  const node = $(id);
+  node.hidden = !text;
+  node.textContent = text || "";
+  node.classList.toggle("ok", ok);
+}
+const imageUrl = (charId, expr) => `/api/characters/${encodeURIComponent(charId)}/${encodeURIComponent(expr)}?v=${state.version || 0}`;
+const current = () => state.characters.find((c) => c.id === state.character);
+
+/* ---------------------------------------------------------------- navigation */
+function route() {
+  const tab = ["#library", "#characters"].includes(location.hash) ? location.hash.slice(1) : "create";
+  ["create", "library", "characters"].forEach((v) => { $("view-" + v).hidden = tab !== v; });
+  document.querySelectorAll("[data-tab]").forEach((a) => {
+    if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+  if (tab !== "create") { $("player").pause(); $("stageVideo").pause(); }
+  if (tab === "library") loadVideos();
+  document.dispatchEvent(new CustomEvent("tab", { detail: tab }));
+  window.scrollTo(0, 0);
+}
+
+/* ---------------------------------------------------------------- audio */
+function applySource() {
+  const voice = source() === "voice";
+  $("voiceOpts").hidden = !voice;
+  $("drop").hidden = voice;
+  $("timingField").hidden = voice;
+  $("whisperOpts").hidden = voice || document.querySelector('input[name="mode"]:checked').value !== "whisper";
+  $("scriptLabel").textContent = voice ? "Script to read aloud" : "Script you used";
+  $("player").pause();
+  if (!voice && state.audioUrl) $("player").src = state.audioUrl;
+  else $("player").removeAttribute("src");
+  $("player").hidden = voice || !state.audioUrl;
+  $("n1").classList.toggle("done", voice ? !!$("script").value.trim() : !!state.file);
+  say("analyzeMsg", "");
+  clearCaptions();
+}
+function showVoiceNote() {
+  const v = state.voices.find((x) => x.id === $("voice").value);
+  $("voiceNote").textContent = v && !v.ready ? "Downloads about 60 MB the first time." : "";
+}
+function setAudio(file) {
+  if (!file || source() !== "file") return;
+  state.file = file;
+  if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+  state.audioUrl = URL.createObjectURL(file);
+  $("player").src = state.audioUrl;
+  $("player").hidden = false;
+  $("drop").classList.add("has");
+  $("dropTitle").textContent = file.name;
+  $("dropSub").textContent = "Click or drop to replace";
+  $("n1").classList.add("done");
+  clearCaptions();
+}
+function clearCaptions() {
+  state.audioId = null;
+  state.rows = [];
+  $("caps").replaceChildren();
+  $("capArea").hidden = true;
+  $("n3").classList.remove("done");
+  $("btnAnalyze").textContent = idleLabel();
+  $("staleHint").hidden = true;
+  updateButtons();
+}
+
+async function useExample() {
+  const btn = $("btnExample");
+  if (source() === "voice") {
+    $("script").value = state.exampleHindi;
+    save();
+    $("n1").classList.add("done");
+    clearCaptions();
+    return;
+  }
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/example-audio");
+    if (!res.ok) throw new Error();
+    $("script").value = state.exampleScript;
+    save();
+    setAudio(new File([await res.blob()], "panchayat_notice_period.mp3", { type: "audio/mpeg" }));
+  } catch {
+    say("analyzeMsg", "The example could not be loaded.");
+  }
+  btn.disabled = false;
+}
+
+/* ---------------------------------------------------------------- character */
+function renderCharacters() {
+  $("chars").replaceChildren(...state.characters.map((c) => {
+    const btn = el("button", { type: "button", className: "char", role: "radio" },
+      el("img", { src: imageUrl(c.id, c.expressions[0]), alt: "" }), el("span", { textContent: c.name }));
+    btn.setAttribute("aria-checked", String(c.id === state.character));
+    btn.addEventListener("click", () => selectCharacter(c.id));
+    return btn;
+  }));
+}
+function selectCharacter(id) {
+  state.character = id;
+  const c = current();
+  state.expressions = c.expressions;
+  state.rows.forEach((r) => {
+    while (r.expr && !c.expressions.includes(r.expr)) r.expr = state.fallback[r.expr];
+    r.expr = r.expr || c.expressions[0];
+  });
+  renderCharacters();
+  $("exprStrip").replaceChildren(...c.expressions.map((name) => {
+    const btn = el("button", { type: "button" }, el("img", { src: imageUrl(id, name), alt: "" }), name);
+    btn.dataset.expr = name;
+    btn.addEventListener("click", () => showStage(name));
+    return el("li", {}, btn);
+  }));
+  $("n2").classList.add("done");
+  showStage(c.expressions[0]);
+  if (state.rows.length) renderRows();
+}
+function showStage(expr, caption) {
+  state.expr = expr;
+  $("stageVideo").pause();
+  $("stageVideo").hidden = true;
+  $("stageImg").src = imageUrl(state.character, expr);
+  $("stageImg").alt = `${current().name}, ${expr} expression`;
+  if (caption !== undefined) $("stageCap").textContent = caption || "Your caption shows here";
+  document.querySelectorAll("#exprStrip button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.expr === expr)));
+}
+
+/* Called after the Characters screen saves, so the new one shows up without a reload. */
+async function reloadCharacters(selectId) {
+  const config = await api("/api/config");
+  state.characters = config.characters;
+  state.version = Date.now();
+  const id = selectId || state.character;
+  if (state.characters.length) selectCharacter(state.characters.some((c) => c.id === id) ? id : state.characters[0].id);
+}
+
+/* ---------------------------------------------------------------- captions */
+async function createCaptions() {
+  say("analyzeMsg", "");
+  const voice = source() === "voice";
+  if (!voice && !state.file) { say("analyzeMsg", "Add your audio first (step 1)."); $("audioInput").focus(); return; }
+  if (!$("script").value.trim()) {
+    say("analyzeMsg", voice ? "Type or paste the script to read (step 1)." : "Paste the script you used (step 1).");
+    $("script").focus();
+    return;
+  }
+  if (state.rows.length && !confirm("Create the captions again? Your edits to them will be replaced.")) return;
+  const form = new FormData();
+  form.append("script", $("script").value);
+  form.append("character", state.character);
+  form.append("max_chars", $("maxChars").value);
+  if (voice) {
+    form.append("voice", $("voice").value);
+    form.append("speed", $("speed").value);
+  } else {
+    form.append("audio", state.file);
+    form.append("mode", document.querySelector('input[name="mode"]:checked').value);
+    form.append("whisper_model", $("wmodel").value);
+    form.append("language", $("lang").value);
+  }
+  const btn = $("btnAnalyze");
+  const file = state.file;
+  const asked = VOICE_INPUTS.map((id) => $(id).value);
+  btn.disabled = true;
+  btn.classList.add("busy");
+  btn.textContent = voice ? "Reading your script..." : "Listening to the audio...";
+  try {
+    const data = await api(voice ? "/api/speak" : "/api/analyze", { method: "POST", body: form });
+    if (voice !== (source() === "voice") || (!voice && file !== state.file)) return;   // changed while we waited
+    state.audioId = data.audio_id;
+    state.rows = data.rows;
+    state.expressions = current().expressions;
+    if (voice) {
+      $("player").src = "/api/audio/" + data.audio_id;
+      $("player").hidden = false;
+      const made = state.voices.find((v) => v.id === asked[1]);
+      if (made) made.ready = true;
+      showVoiceNote();
+      $("staleHint").hidden = VOICE_INPUTS.every((id, i) => $(id).value === asked[i]);
+    }
+    $("capArea").hidden = false;
+    $("capSummary").textContent = `${data.rows.length} captions, ${data.duration.toFixed(1)}s of audio. Press play on a line to check it.`
+      + (voice ? " Editing a caption changes the words on screen, not the voice." : "");
+    renderRows();
+    $("n3").classList.add("done");
+    if (data.notes.length) say("analyzeMsg", data.notes.join(" "));
+    if (data.rows.length) showStage(data.rows[0].expr, data.rows[0].text);
+  } catch (e) {
+    say("analyzeMsg", e.message);
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove("busy");
+    btn.textContent = idleLabel();
+    updateButtons();
+  }
+}
+
+function renderRows() {
+  $("caps").replaceChildren(...state.rows.map((row, i) => {
+    const n = i + 1;
+    const text = el("textarea", { rows: 2, value: row.text });
+    text.setAttribute("aria-label", `Caption ${n} text`);
+    const num = (key, label) => {
+      const input = el("input", { type: "number", step: "0.05", min: "0", value: row[key] });
+      input.dataset.key = key;
+      input.addEventListener("input", () => editTime(i, key, input.value));
+      return el("label", {}, label, input);
+    };
+    const select = el("select", {}, ...state.expressions.map((x) => el("option", { value: x, textContent: x })));
+    select.value = row.expr;
+    const play = el("button", { type: "button", className: "icon-btn cap-play" }, icon("play"));
+    play.setAttribute("aria-label", `Play caption ${n}`);
+    const li = el("li", { className: "cap" }, play,
+      el("div", {}, text, el("div", { className: "cap-meta" }, num("start", "Start"), num("end", "End"), el("label", {}, "Face", select))),
+      el("p", { className: "cap-err", hidden: true }));
+    const show = () => {
+      document.querySelectorAll(".cap.active").forEach((c) => c.classList.remove("active"));
+      li.classList.add("active");
+      showStage(row.expr, row.text);
+    };
+    li.addEventListener("focusin", show);
+    text.addEventListener("input", () => { row.text = text.value; $("stageCap").textContent = row.text; });
+    select.addEventListener("change", () => { row.expr = select.value; show(); });
+    play.addEventListener("click", () => {
+      show();
+      const player = $("player");
+      const offset = Number($("offset").value);
+      state.stopAt = row.end + offset;
+      player.currentTime = Math.max(0, row.start + offset);
+      player.play();
+    });
+    return li;
+  }));
+  validateRows();
+}
+
+/* Captions run back to back, so one boundary is shared by two neighbouring lines. */
+function editTime(i, key, value) {
+  const v = value === "" ? NaN : Number(value);
+  state.rows[i][key] = v;
+  const j = key === "start" ? i - 1 : i + 1;
+  const other = key === "start" ? "end" : "start";
+  if (state.rows[j] && !Number.isNaN(v)) {
+    state.rows[j][other] = v;
+    $("caps").children[j].querySelector(`[data-key="${other}"]`).value = v;
+  }
+  validateRows();
+}
+function validateRows() {
+  let ok = true;
+  state.rows.forEach((row, i) => {
+    let error = "";
+    if (row.text.trim() === "") error = "";
+    else if (Number.isNaN(row.start) || Number.isNaN(row.end)) error = "Enter both a start and an end time.";
+    else if (row.end <= row.start) error = "End must be after Start.";
+    else if (i > 0 && row.start < state.rows[i - 1].start) error = "This starts before the line above it.";
+    const li = $("caps").children[i];
+    li.classList.toggle("bad", !!error);
+    const p = li.querySelector(".cap-err");
+    p.hidden = !error;
+    p.textContent = error;
+    if (error) ok = false;
+  });
+  return ok;
+}
+
+/* ---------------------------------------------------------------- render */
+function updateButtons() {
+  const ready = !!state.audioId && state.rows.length > 0 && !state.job;
+  $("btnFull").disabled = $("btnPreview").disabled = !ready;
+  $("renderHint").textContent = state.job ? "You can keep this page open or check the Library later."
+    : ready ? "Try the preview first, then render the full video." : "Create captions to unlock rendering.";
+}
+
+async function startRender(preview) {
+  say("renderMsg", "");
+  if (!validateRows()) { say("renderMsg", "Fix the caption times marked in red."); return; }
+  const body = {
+    audio_id: state.audioId,
+    audio_name: source() === "voice" ? $("voice").selectedOptions[0].dataset.name + " voice" : state.file.name,
+    character: state.character, preview,
+    rows: state.rows.map((r) => ({ ...r, start: Number.isNaN(r.start) ? 0 : r.start, end: Number.isNaN(r.end) ? 0 : r.end })),
+    sign: $("sign").value, end_text: $("endText").value, spoiler: $("spoilerOn").checked ? $("spoilerText").value : "",
+    tail: Number($("tail").value), offset: Number($("offset").value), workers: Number($("workers").value),
+  };
+  $("btnFull").disabled = $("btnPreview").disabled = true;
+  try {
+    follow(await api("/api/render", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  } catch (e) {
+    say("renderMsg", e.message);
+    updateButtons();
+  }
+}
+
+function setProgress(job) {
+  const pct = Math.round(job.progress * 100);
+  $("barFill").style.transform = `scaleX(${job.progress})`;
+  $("progressPct").textContent = pct + "%";
+  $("progressMsg").textContent = job.message || "Working";
+}
+
+async function follow(job) {
+  state.job = job.id;
+  updateButtons();
+  $("btnDownload").hidden = true;
+  $("progress").hidden = false;
+  setProgress(job);
+  let failures = 0;
+  while (job.status === "queued" || job.status === "running") {
+    await new Promise((r) => setTimeout(r, 800));
+    try {
+      job = await api("/api/jobs/" + job.id);
+      failures = 0;
+      say("renderMsg", "");
+      setProgress(job);
+    } catch (e) {
+      if (e.status === 404 || ++failures > 10) { job = { status: "error", message: e.message }; break; }
+      say("renderMsg", "Lost contact with the app. Retrying...");
+    }
+  }
+  state.job = null;
+  $("progress").hidden = true;
+  updateButtons();
+  if (job.status === "done") {
+    const url = "/videos/" + encodeURIComponent(job.file);
+    $("stageVideo").src = url;
+    $("stageVideo").hidden = false;
+    const dl = $("btnDownload");
+    dl.href = url + "?download=1";
+    dl.hidden = false;
+    say("renderMsg", `${job.preview ? "Preview" : "Video"} ready in ${job.seconds}s. It is also saved in your Library.`, true);
+    loadVideos();
+  } else {
+    say("renderMsg", job.message);
+  }
+}
+
+/* ---------------------------------------------------------------- library */
+const clock = (s) => s ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}` : "";
+
+async function loadVideos() {
+  try {
+    state.videos = (await api("/api/videos")).videos;
+    say("libMsg", "");
+    renderLibrary();
+  } catch (e) {
+    say("libMsg", e.message);
+  }
+}
+function renderLibrary() {
+  const list = state.videos.filter((v) => state.filter === "all" || (state.filter === "preview") === v.preview);
+  $("libCount").hidden = !state.videos.length;
+  $("libCount").textContent = state.videos.length;
+  $("libEmpty").hidden = list.length > 0;
+  $("emptyTitle").textContent = state.videos.length ? "Nothing in this filter" : "No videos yet";
+  $("library").replaceChildren(...list.map((v) => {
+    const url = "/videos/" + encodeURIComponent(v.name);
+    const thumb = el("button", { type: "button", className: "thumb" },
+      el("img", { src: `/api/videos/${encodeURIComponent(v.name)}/thumb`, alt: "", loading: "lazy" }),
+      el("span", { className: "play" }, icon("play")),
+      v.preview ? el("span", { className: "badge kind", textContent: "Preview" }) : null,
+      v.duration ? el("span", { className: "badge time", textContent: clock(v.duration) }) : null);
+    thumb.setAttribute("aria-label", "Play " + v.title);
+    thumb.addEventListener("click", () => openViewer(v, url));
+    const date = new Date(v.created * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+    const dl = el("a", { className: "btn small block", href: url + "?download=1" }, icon("download"), "Download");
+    dl.setAttribute("aria-label", `Download ${v.title}, ${date}`);
+    return el("li", { className: "video" }, thumb,
+      el("div", { className: "video-info" },
+        el("h3", { textContent: v.title }),
+        el("p", { textContent: date }),
+        el("p", { textContent: [v.character, (v.size / 1048576).toFixed(1) + " MB"].filter(Boolean).join(" · ") }),
+        dl));
+  }));
+}
+function openViewer(v, url) {
+  $("viewerTitle").textContent = v.title;
+  $("viewerVideo").src = url;
+  $("viewerDownload").href = url + "?download=1";
+  $("viewer").showModal();
+  $("viewerVideo").play().catch(() => {});
+}
+
+/* ---------------------------------------------------------------- settings */
+function save() {
+  try { localStorage.setItem("studio", JSON.stringify(Object.fromEntries([...SAVED.map((id) => [id, $(id).value]), ["source", source()]]))); } catch { /* private mode */ }
+}
+function restore() {
+  try {
+    const data = JSON.parse(localStorage.getItem("studio") || "{}");
+    SAVED.forEach((id) => { if (data[id] !== undefined) $(id).value = data[id]; });
+    if (data.source === "voice") document.querySelector('input[name="source"][value="voice"]').checked = true;
+    if (!$("voice").value) $("voice").selectedIndex = 0;
+  } catch { /* ignore a bad saved value */ }
+}
+function syncOutputs() {
+  $("maxOut").textContent = $("maxChars").value;
+  $("tailOut").textContent = Number($("tail").value).toFixed(1) + "s";
+  $("workersOut").textContent = $("workers").value;
+  const off = Number($("offset").value);
+  $("offsetOut").textContent = (off > 0 ? "+" : "") + off.toFixed(2) + "s";
+  $("neon").textContent = $("sign").value;
+  $("neon").hidden = !$("sign").value.trim();
+  $("spoilerField").hidden = !$("spoilerOn").checked;
+  $("whisperOpts").hidden = source() === "voice" || document.querySelector('input[name="mode"]:checked').value !== "whisper";
+}
+
+/* ---------------------------------------------------------------- start */
+async function init() {
+  window.addEventListener("hashchange", route);
+  $("audioInput").addEventListener("change", (e) => setAudio(e.target.files[0]));
+  const drop = $("drop");
+  ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => setAudio(e.dataTransfer.files[0]));
+  // A file dropped beside the box must not navigate away from the page
+  ["dragover", "drop"].forEach((t) => window.addEventListener(t, (e) => e.preventDefault()));
+  $("player").addEventListener("timeupdate", () => {
+    if (state.stopAt !== null && $("player").currentTime >= state.stopAt) { state.stopAt = null; $("player").pause(); }
+  });
+  $("btnExample").addEventListener("click", useExample);
+  document.querySelectorAll('input[name="source"]').forEach((r) => r.addEventListener("change", () => { applySource(); save(); }));
+  $("voice").addEventListener("change", showVoiceNote);
+  VOICE_INPUTS.forEach((id) => $(id).addEventListener("input", () => {
+    if (source() !== "voice") return;
+    $("n1").classList.toggle("done", !!$("script").value.trim());
+    if (state.audioId) $("staleHint").hidden = false;
+  }));
+  $("btnAnalyze").addEventListener("click", createCaptions);
+  $("btnFull").addEventListener("click", () => startRender(false));
+  $("btnPreview").addEventListener("click", () => startRender(true));
+  document.addEventListener("input", () => { syncOutputs(); save(); });
+  document.addEventListener("change", syncOutputs);
+  document.querySelectorAll("[data-filter]").forEach((b) => b.addEventListener("click", () => {
+    state.filter = b.dataset.filter;
+    document.querySelectorAll("[data-filter]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    renderLibrary();
+  }));
+  $("viewerClose").addEventListener("click", () => $("viewer").close());
+  $("viewer").addEventListener("click", (e) => { if (e.target === $("viewer")) $("viewer").close(); });
+  $("viewer").addEventListener("close", () => { $("viewerVideo").pause(); $("viewerVideo").removeAttribute("src"); $("viewerVideo").load(); });
+
+  route();
+  try {
+    const config = await api("/api/config");
+    $("workers").value = config.default_workers;
+    state.voices = config.voices;
+    state.exampleHindi = config.example_hindi;
+    $("voice").replaceChildren(...config.voices.map((v) => {
+      const option = el("option", { value: v.id, textContent: `${v.name} (${v.note})` });
+      option.dataset.name = v.name;
+      return option;
+    }));
+    restore();
+    applySource();
+    showVoiceNote();
+    state.characters = config.characters;
+    state.exampleScript = config.example_script;
+    state.fallback = config.fallback;
+    $("btnExample").hidden = !config.has_example;
+    if (state.characters.length) selectCharacter(state.characters[0].id);
+    else say("analyzeMsg", "No characters found in the characters folder.");
+    syncOutputs();
+    loadVideos();
+    const { job } = await api("/api/jobs/active");
+    if (job) follow(job);
+  } catch (e) {
+    say("analyzeMsg", e.message);
+  }
+}
+init();

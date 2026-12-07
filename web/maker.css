@@ -1,0 +1,54 @@
+#view-characters { padding-bottom: 48px; }
+.mk-sub { margin: 28px 0 12px; }
+.mk-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; list-style: none; padding: 0; margin: 0; }
+.mk-cards li { overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.mk-cards img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; object-position: 50% 30%; background: radial-gradient(circle at 50% 35%, #5a3550, var(--bg) 75%); }
+.mk-cards div { display: grid; gap: 6px; padding: 12px; }
+.mk-cards small { color: var(--muted); }
+.mk-drafts { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.mk-drafts li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.mk-drafts span { margin-right: auto; overflow-wrap: anywhere; }
+
+.mk-steps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.mk-steps button, .mk-tabs button { min-height: 44px; padding: 0 14px; cursor: pointer; color: var(--muted); font: 600 .9rem var(--body); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; }
+.mk-steps button[aria-current="step"], .mk-tabs button[aria-pressed="true"] { color: var(--text); border-color: var(--pink); background: rgba(255,79,163,.16); }
+.mk-steps button:disabled { opacity: .45; cursor: not-allowed; }
+.mk-lead { margin-bottom: 16px; max-width: 70ch; }
+.mk-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
+
+.mk-existing { display: grid; justify-items: start; gap: 8px; margin-bottom: 16px; }
+.mk-prompts { display: grid; gap: 10px; list-style: none; padding: 0; margin: 0; }
+.mk-prompts li { display: grid; gap: 8px; padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; }
+.mk-prompts header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mk-prompts p { color: var(--muted); font-size: .88rem; user-select: all; overflow-wrap: anywhere; }
+
+.mk-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
+.mk-slot { display: grid; gap: 6px; align-content: start; padding: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; }
+.mk-slot.flag { border-color: var(--amber); }
+.mk-slot.over { border-color: var(--pink); }
+.mk-check { background-color: #fff; background-image: linear-gradient(45deg, #bbb 25%, transparent 25%, transparent 75%, #bbb 75%), linear-gradient(45deg, #bbb 25%, transparent 25%, transparent 75%, #bbb 75%); background-size: 20px 20px; background-position: 0 0, 10px 10px; }
+.mk-slot .pic { display: grid; place-items: center; width: 100%; aspect-ratio: 768 / 1376; padding: 0; overflow: hidden; cursor: pointer; color: var(--muted); font: .85rem var(--body); background-color: var(--surface); border: 2px dashed var(--border); border-radius: 8px; }
+.mk-slot .pic.mk-check { background-color: #fff; border-style: solid; }
+.mk-slot .pic img { width: 100%; height: 100%; object-fit: contain; }
+.mk-slot strong { display: flex; justify-content: space-between; gap: 6px; font-size: .92rem; }
+.mk-slot small { color: var(--muted); }
+.mk-slot.flag small { color: var(--amber); }
+
+.mk-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.mk-tabs button.flag::after { content: " - check"; color: var(--amber); }
+.mk-face { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+.mk-face > * { min-width: 0; }
+.mk-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 8px; }
+.mk-tools button[aria-pressed="true"] { border-color: var(--amber); color: var(--amber); }
+.mk-swatch { width: 32px; height: 32px; border-radius: 8px; border: 2px solid var(--border); }
+.mk-scroll { height: min(70dvh, 640px); overflow: auto; background: #6d6470; border: 1px solid var(--border); border-radius: 12px; }
+.mk-scroll canvas { display: block; touch-action: none; cursor: crosshair; }
+.mk-side { display: grid; gap: 8px; }
+.mk-legend { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; font-size: .88rem; }
+.mk-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; }
+.mk-preview { width: 100%; border-radius: 10px; min-height: 80px; background: var(--bg); }
+.mk-video { display: block; width: min(300px, 100%); aspect-ratio: 9 / 16; margin: 14px auto; background: #000; border-radius: 14px; }
+#mkTest { margin-bottom: 14px; }
+
+@media (max-width: 860px) { .mk-face { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) { .mk-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
