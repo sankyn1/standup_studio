@@ -122,6 +122,10 @@
             <summary><span class="num">+</span><h2 id="h-opt">Video options</h2></summary>
             <label class="field"><span>Neon sign text <em>blank = none</em></span><input type="text" id="sign" value="ROAST NIGHT"></label>
             <label class="field"><span>End card text <em>blank = none</em></span><input type="text" id="endText" value="Tag the friend who needs to hear this"></label>
+            <label class="check"><input type="checkbox" id="stageFx" checked><span>Moving stage lights &amp; cheering audience</span></label>
+            <label class="check"><input type="checkbox" id="autoLaugh" checked><span>Add automatic crowd laughter &amp; applause</span></label>
+            <label class="field" id="laughVolField"><span>Crowd laugh volume <output id="laughVolOut">42%</output></span>
+              <input type="range" id="laughVol" min="0.1" max="1" step="0.05" value="0.42"></label>
             <label class="check"><input type="checkbox" id="spoilerOn"><span>Show a spoiler tag at the start</span></label>
             <label class="field" id="spoilerField" hidden><span>Spoiler tag text</span><input type="text" id="spoilerText" value="SPOILER ALERT"></label>
             <label class="field"><span>Seconds after the audio ends <output id="tailOut">2.4s</output></span>

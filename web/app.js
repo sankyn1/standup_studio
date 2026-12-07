@@ -5,7 +5,7 @@ const state = {
   rows: [], expressions: [], fallback: {}, exampleScript: "", exampleHindi: "", voices: [], job: null, videos: [],
   filter: "all", stopAt: null,
 };
-const SAVED = ["script", "sign", "endText", "spoilerText", "tail", "workers", "maxChars", "voice", "speed"];
+const SAVED = ["script", "sign", "endText", "spoilerText", "tail", "workers", "maxChars", "voice", "speed", "laughVol"];
 /* Changing any of these after the voice is made means the audio no longer matches. */
 const VOICE_INPUTS = ["script", "voice", "speed", "maxChars"];
 const source = () => document.querySelector('input[name="source"]:checked').value;
@@ -327,6 +327,7 @@ async function startRender(preview) {
     rows: state.rows.map((r) => ({ ...r, start: Number.isNaN(r.start) ? 0 : r.start, end: Number.isNaN(r.end) ? 0 : r.end })),
     sign: $("sign").value, end_text: $("endText").value, spoiler: $("spoilerOn").checked ? $("spoilerText").value : "",
     tail: Number($("tail").value), offset: Number($("offset").value), workers: Number($("workers").value),
+    stage_fx: $("stageFx").checked, auto_laugh: $("autoLaugh").checked, laugh_volume: Number($("laughVol").value),
   };
   $("btnFull").disabled = $("btnPreview").disabled = true;
   try {
@@ -428,12 +429,18 @@ function openViewer(v, url) {
 
 /* ---------------------------------------------------------------- settings */
 function save() {
-  try { localStorage.setItem("studio", JSON.stringify(Object.fromEntries([...SAVED.map((id) => [id, $(id).value]), ["source", source()]]))); } catch { /* private mode */ }
+  try {
+    const entries = [...SAVED.map((id) => [id, $(id).value]), ["source", source()],
+                     ["stageFx", $("stageFx").checked], ["autoLaugh", $("autoLaugh").checked]];
+    localStorage.setItem("studio", JSON.stringify(Object.fromEntries(entries)));
+  } catch { /* private mode */ }
 }
 function restore() {
   try {
     const data = JSON.parse(localStorage.getItem("studio") || "{}");
     SAVED.forEach((id) => { if (data[id] !== undefined) $(id).value = data[id]; });
+    if (typeof data.stageFx === "boolean") $("stageFx").checked = data.stageFx;
+    if (typeof data.autoLaugh === "boolean") $("autoLaugh").checked = data.autoLaugh;
     if (data.source === "voice") document.querySelector('input[name="source"][value="voice"]').checked = true;
     if (!$("voice").value) $("voice").selectedIndex = 0;
   } catch { /* ignore a bad saved value */ }
@@ -442,6 +449,8 @@ function syncOutputs() {
   $("maxOut").textContent = $("maxChars").value;
   $("tailOut").textContent = Number($("tail").value).toFixed(1) + "s";
   $("workersOut").textContent = $("workers").value;
+  $("laughVolOut").textContent = Math.round(Number($("laughVol").value) * 100) + "%";
+  $("laughVolField").hidden = !$("autoLaugh").checked;
   const off = Number($("offset").value);
   $("offsetOut").textContent = (off > 0 ? "+" : "") + off.toFixed(2) + "s";
   $("neon").textContent = $("sign").value;
@@ -475,7 +484,7 @@ async function init() {
   $("btnFull").addEventListener("click", () => startRender(false));
   $("btnPreview").addEventListener("click", () => startRender(true));
   document.addEventListener("input", () => { syncOutputs(); save(); });
-  document.addEventListener("change", syncOutputs);
+  document.addEventListener("change", () => { syncOutputs(); save(); });
   document.querySelectorAll("[data-filter]").forEach((b) => b.addEventListener("click", () => {
     state.filter = b.dataset.filter;
     document.querySelectorAll("[data-filter]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));

@@ -170,6 +170,9 @@ class RenderRequest(BaseModel):
     tail: float = 2.4
     offset: float = 0.0
     workers: int | None = None
+    stage_fx: bool = True
+    auto_laugh: bool = True
+    laugh_volume: float = 0.42
 
 
 def _rows_to_inputs(rows, character, offset):
@@ -204,6 +207,8 @@ def _run_job(job, req, audio_path, chunks, timing):
                          end_text=req.end_text, sign_text=req.sign, spoiler_text=req.spoiler,
                          preview_seconds=(12 if req.preview else None),
                          workers=max(1, min(8, req.workers or _default_workers())),
+                         stage_fx=req.stage_fx, auto_laugh=req.auto_laugh,
+                         laugh_volume=max(0.0, min(1.0, req.laugh_volume)),
                          progress=lambda f, m="": job.update(progress=float(f), message=m))
             meta = {"character": Character(req.character).name, "preview": req.preview, "title": job["title"]}
             with open(os.path.splitext(out)[0] + ".json", "w", encoding="utf-8") as f:

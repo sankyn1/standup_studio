@@ -2,6 +2,7 @@ import os, json
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT_DIR = os.path.join(ROOT, "assets", "fonts")
+SFX_DIR = os.path.join(ROOT, "assets", "sfx")
 CHAR_DIR = os.path.join(ROOT, "characters")
 OUT_DIR = os.path.join(ROOT, "output")
 DRAFT_DIR = os.path.join(ROOT, "drafts")

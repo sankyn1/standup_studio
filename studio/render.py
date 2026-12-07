@@ -8,6 +8,7 @@ from .config import W, H, FPS
 from .character import Character
 from . import audio as A
 from . import captions as C
+from . import sfx
 
 SEG_FRAMES = 90
 _R = None   # per-process renderer
@@ -35,7 +36,11 @@ class Renderer:
         full_h = int(round(self.cfg["size"][1] * S))
         self.HM = cv2.resize(hm, (W, full_h), interpolation=cv2.INTER_LINEAR)[y_off:y_off + H][..., None]
         self.head_pivot = (self.cfg["head_pivot"][0] * S, self.cfg["head_pivot"][1] * S - y_off)
+        self.stage_fx = bool(spec.get("stage_fx", True))
+        self.laugh_windows = spec.get("laugh_windows") or []
         self._build_background()
+        if self.stage_fx:
+            self._build_stage_fx()
         d = np.load(spec["env_path"])
         self.env, self.hopen, self.envs = d["env"], d["hopen"], d["envs"]
         cd = spec["caps_dir"]
@@ -81,6 +86,143 @@ class Renderer:
         beam = np.clip(1 - np.abs(xx - 540) / (120 + yy * 0.42), 0, 1)[..., None] * np.clip(1 - yy / 1500, 0, 1)[..., None]
         warm = np.array([0.60, 0.86, 1.0], np.float32)
         self.light = (spot * warm * 70 + beam * warm * 34).astype(np.float32)
+
+    def _build_stage_fx(self):
+        qw, qh = W // 4, H // 4
+        qyy, qxx = np.mgrid[0:qh, 0:qw].astype(np.float32)
+        self._qxx, self._qyy = qxx * 4.0, qyy * 4.0
+        self._qsize = (W, H)
+
+        # Static overhead truss bar + 4 spotlight cans (BGR + alpha)
+        truss = np.zeros((72, W, 4), np.uint8)
+        cv2.rectangle(truss, (0, 0), (W, 18), (16, 12, 14, 235), -1)
+        cv2.line(truss, (0, 18), (W, 18), (42, 34, 38, 240), 2)
+        for bx in range(0, W, 64):
+            cv2.line(truss, (bx, 2), (bx + 32, 16), (34, 28, 32, 220), 2)
+            cv2.line(truss, (bx + 32, 16), (bx + 64, 2), (34, 28, 32, 220), 2)
+        self._can_xs = (120, 270, 810, 960)
+        for cx in self._can_xs:
+            cv2.rectangle(truss, (cx - 18, 16), (cx + 18, 38), (24, 20, 24, 250), -1, cv2.LINE_AA)
+            cv2.ellipse(truss, (cx, 38), (18, 8), 0, 0, 360, (55, 50, 56, 255), -1, cv2.LINE_AA)
+        self._truss = truss
+
+        # Floating warm bokeh / dust motes in the spotlight zone
+        rng = np.random.RandomState(17)
+        self._motes = [
+            (float(rng.uniform(140, W - 140)), float(rng.uniform(110, 1250)),
+             int(rng.choice([3, 4, 5, 7])), float(rng.uniform(14, 34)), float(rng.uniform(0, 6.28)), i % 2)
+            for i in range(18)
+        ]
+
+        # Audience silhouettes along the bottom foreground (framing left/right, low in center)
+        # (cx, base_y, scale, phase, cheer_level: 0=bob only, 1=raises one hand, 2=raises both hands)
+        self._crowd = [
+            (72,  1765, 1.05, 0.2, 2),
+            (182, 1790, 0.96, 1.5, 1),
+            (292, 1825, 0.90, 2.7, 1),
+            (430, 1855, 0.84, 0.9, 0),
+            (650, 1855, 0.84, 3.6, 0),
+            (788, 1825, 0.90, 4.4, 1),
+            (898, 1790, 0.96, 2.1, 1),
+            (1008, 1765, 1.05, 5.2, 2),
+        ]
+
+    def _crowd_energy(self, t):
+        energy = 0.0
+        for w0, w1, kind in self.laugh_windows:
+            if w0 - 0.15 <= t <= w1 + 0.55:
+                up = np.clip((t - (w0 - 0.15)) / 0.28, 0.0, 1.0)
+                dn = np.clip((w1 + 0.55 - t) / 0.65, 0.0, 1.0)
+                amp = 1.0 if kind in ("laugh", "applause") else 0.72
+                energy = max(energy, float(up * dn * amp))
+        return energy
+
+    def _moving_lights(self, t, e, crowd):
+        """Sweeping club spotlight beams at 1/4 res (BGR float32 additive)."""
+        boost = 1.0 + 0.22 * min(e, 1.0) + 0.35 * crowd
+        # Two sweeping beams from top-left and top-right light cans + a soft center pulse
+        specs = [
+            (120.0, 26.0, 0.42 + 0.28 * math.sin(t * 0.72), 0.24, np.array([150.0, 62.0, 235.0], np.float32)),   # club pink
+            (960.0, 26.0, -0.42 + 0.28 * math.sin(t * 0.61 + 1.8), 0.24, np.array([75.0, 178.0, 255.0], np.float32)),  # warm amber
+            (270.0, 26.0, 0.22 + 0.20 * math.sin(t * 0.95 + 0.9), 0.17, np.array([235.0, 165.0, 65.0], np.float32)),   # cyan-blue accent
+            (810.0, 26.0, -0.22 + 0.20 * math.sin(t * 0.85 + 3.1), 0.17, np.array([150.0, 62.0, 235.0], np.float32)),
+        ]
+        qh, qw = self._qxx.shape
+        acc = np.zeros((qh, qw, 3), np.float32)
+        for sx, sy, ang, spread, col in specs:
+            dx = self._qxx - sx
+            dy = np.maximum(1.0, self._qyy - sy)
+            theta = np.arctan2(dx, dy)
+            cone = np.clip(1.0 - np.abs(theta - ang) / spread, 0.0, 1.0) ** 1.8
+            falloff = np.exp(-dy / 1350.0) * np.clip(dy / 70.0, 0.0, 1.0)
+            acc += (cone * falloff)[..., None] * (col * (0.28 * boost))
+        return cv2.resize(acc, self._qsize, interpolation=cv2.INTER_LINEAR)
+
+    def _draw_motes(self, frame, t):
+        for x0, y0, r, spd, ph, cidx in self._motes:
+            y = int((y0 - t * spd) % 1160 + 90)
+            x = int(x0 + 18.0 * math.sin(t * 0.8 + ph))
+            if not (r + 2 < x < W - r - 2 and r + 2 < y < H - r - 2):
+                continue
+            al = 0.14 + 0.12 * math.sin(t * 2.1 + ph)
+            col = np.array([155, 215, 255] if cidx == 0 else [190, 130, 255], np.float32)
+            p = frame[y - r:y + r + 1, x - r:x + r + 1]
+            frame[y - r:y + r + 1, x - r:x + r + 1] = p * (1.0 - al) + col * al
+
+    def _draw_audience(self, frame, t, e, crowd):
+        """Draw dark foreground comedy-club audience silhouettes with cheering/raised hands."""
+        y_base = 1520
+        layer = np.zeros((H - y_base, W, 3), np.uint8)
+        mask = np.zeros((H - y_base, W), np.uint8)
+        rim = np.zeros((H - y_base, W), np.uint8)
+        sil_col = (18, 12, 16)
+        rim_col = (68, 78, 102)
+        idle_wave = 0.14 * max(0.0, math.sin(t * 1.4)) * min(1.0, e * 1.4)
+        cheer = max(crowd, idle_wave)
+
+        def paint(fn, *args):
+            fn(mask, *args, 255, -1, cv2.LINE_AA)
+            fn(rim, *args, 255, 3, cv2.LINE_AA)
+
+        for cx, by, sc, ph, lv in self._crowd:
+            bob = int(round((2.5 + 11.0 * crowd) * abs(math.sin(t * (2.2 + 4.8 * crowd) + ph))))
+            hy = int(by - y_base - bob)
+            # Torso / shoulders
+            paint(cv2.ellipse, (cx, hy + int(128 * sc)), (int(68 * sc), int(96 * sc)), 0, 0, 360)
+            # Head
+            paint(cv2.circle, (cx, hy), int(34 * sc))
+
+            # Raised cheering arms & hands on side audience members
+            if lv > 0 and cheer > 0.04:
+                lift = cheer
+                sides = (-1, 1) if lv == 2 else ((-1,) if cx < W // 2 else (1,))
+                for side in sides:
+                    sx = int(cx + side * 42 * sc)
+                    sy = int(hy + 48 * sc)
+                    wave = math.sin(t * 9.5 + ph + side)
+                    hx = int(cx + side * (50 + 18 * wave) * sc)
+                    hy_hand = int(hy + (36 - 128 * lift - 16 * abs(wave)) * sc)
+                    ex = int((sx + hx) * 0.5 + side * 14 * sc)
+                    ey = int((sy + hy_hand) * 0.5 + 14 * sc)
+                    pts = np.array([[sx, sy], [ex, ey], [hx, hy_hand]], np.int32)
+                    cv2.polylines(mask, [pts], False, 255, max(10, int(17 * sc)), cv2.LINE_AA)
+                    cv2.polylines(rim, [pts], False, 255, max(13, int(20 * sc)), cv2.LINE_AA)
+                    # Open cheering hand
+                    paint(cv2.ellipse, (hx, hy_hand), (max(9, int(13 * sc)), max(11, int(16 * sc))), int(-15 * side * wave), 0, 360)
+                    for f_ang in (-0.42, 0.0, 0.42):
+                        fx = int(hx + math.sin(f_ang + 0.25 * wave) * 16 * sc)
+                        fy = int(hy_hand - math.cos(f_ang) * 18 * sc)
+                        cv2.line(mask, (hx, hy_hand), (fx, fy), 255, max(4, int(6 * sc)), cv2.LINE_AA)
+                        cv2.line(rim, (hx, hy_hand), (fx, fy), 255, max(6, int(8 * sc)), cv2.LINE_AA)
+
+        # Rim highlight peeks just above the silhouette top edge
+        rim_only = np.clip(rim.astype(np.int16) - mask.astype(np.int16), 0, 255).astype(np.uint8)
+        layer[rim_only > 0] = rim_col
+        layer[mask > 0] = sil_col
+        comb = np.maximum(mask, rim_only)
+        al = cv2.GaussianBlur(comb.astype(np.float32) / 255.0, (0, 0), 0.7)[..., None]
+        roi = frame[y_base:H]
+        frame[y_base:H] = roi * (1.0 - al) + layer.astype(np.float32) * al
 
     # ---- helpers
     def blink(self, t):
@@ -183,7 +325,11 @@ class Renderer:
         cs = self.times[ci][0] if ci is not None else self.times[-1][0]
         prev = self.exprs[ci - 1] if (ci is not None and ci > 0) else cur
         flick = 0.96 + 0.04 * math.sin(t * 3.1) + 0.02 * math.sin(t * 11.7)
+        crowd = self._crowd_energy(t) if self.stage_fx else 0.0
         frame = self.base + self.light * flick
+        if self.stage_fx:
+            frame = frame + self._moving_lights(t, e, crowd)
+            self._draw_motes(frame, t)
         chara = self.make_chara(cur, h, bk)
         fcr = (t - cs) / 0.14
         if prev != cur and 0 <= fcr < 1:
@@ -207,6 +353,11 @@ class Renderer:
         frame = frame * (1 - wb[..., 3:4]) + wb[..., :3]
         frame = frame * (1 - wh[..., 3:4]) + wh[..., :3]
         frame = frame * self.grad
+        if self.stage_fx:
+            self._draw_audience(frame, t, e, crowd)
+            self.overlay(frame, self._truss, 0, 0, 1.0)
+            for cx in self._can_xs:
+                cv2.circle(frame, (cx, 38), 10, (180, 215, 255), -1, cv2.LINE_AA)
         if self.sign is not None:
             sf = 0.92 + 0.08 * math.sin(t * 5.3) * (1 if int(t * 2) % 9 else 0.4)
             self.overlay(frame, self.sign, (W - self.sign.shape[1]) // 2, -18, sf)
@@ -244,7 +395,8 @@ def _encode_segment(job):
 
 # --------------------------------------------------------------------------- public API
 def render_video(audio_path, chunks, timing, char_name, out_path, *, tail=2.4, end_text="", sign_text="ROAST NIGHT",
-                 spoiler_text="", preview_seconds=None, workers=None, caption_y=1380, punch=True, progress=None):
+                 spoiler_text="", preview_seconds=None, workers=None, caption_y=1380, punch=True,
+                 stage_fx=True, auto_laugh=True, laugh_volume=0.42, progress=None):
     """chunks: list of {'text','expr'}; timing: [[start,end],...] in seconds."""
     prog = progress or (lambda frac, msg="": None)
     tmp = tempfile.mkdtemp(prefix="standup_")
@@ -260,12 +412,21 @@ def render_video(audio_path, chunks, timing, char_name, out_path, *, tail=2.4, e
         envs = np.convolve(env, np.ones(7) / 7, mode="same")
         env_path = os.path.join(tmp, "env.npz")
         np.savez(env_path, env=env, hopen=hopen, envs=envs)
+        laugh_windows = []
+        join_audio = audio_path
+        if auto_laugh or stage_fx:
+            reactions, laugh_windows = sfx.plan_reactions(x, chunks, timing, dur, tail=tail)
+            if auto_laugh and reactions and laugh_volume > 0:
+                prog(0.02, "Mixing crowd laughter")
+                mixed = os.path.join(tmp, "mixed.wav")
+                sfx.mix_sfx(audio_path, mixed, reactions, total, volume=laugh_volume)
+                join_audio = mixed
         prog(0.03, "Drawing captions")
         caps_dir = os.path.join(tmp, "caps")
         C.render_images(caps_dir, [c["text"] for c in chunks], end_text, sign_text, spoiler_text)
         spec = {"char": char_name, "caps_dir": caps_dir, "timing": timing, "exprs": [c["expr"] for c in chunks],
                 "n_chunks": len(chunks), "dur": dur, "total": total, "env_path": env_path, "caption_y": caption_y,
-                "punch": punch, "spoiler_secs": 4.2}
+                "punch": punch, "spoiler_secs": 4.2, "stage_fx": stage_fx, "laugh_windows": laugh_windows}
         last = n_frames_total if preview_seconds is None else min(n_frames_total, int(preview_seconds * FPS))
         ff = A.ffmpeg_exe()
         jobs = []
@@ -294,7 +455,7 @@ def render_video(audio_path, chunks, timing, char_name, out_path, *, tail=2.4, e
         vid_len = last / FPS
         os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
         part = out_path + ".part.mp4"
-        cmd = [ff, "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-i", audio_path, "-map", "0:v", "-map", "1:a",
+        cmd = [ff, "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-i", join_audio, "-map", "0:v", "-map", "1:a",
                "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-af", "apad", "-t", f"{vid_len:.3f}", "-movflags", "+faststart", part]
         if subprocess.run(cmd).returncode != 0:
             raise RuntimeError("ffmpeg failed while joining the video")

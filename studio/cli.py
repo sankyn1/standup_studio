@@ -17,6 +17,9 @@ def main():
     ap.add_argument("--end-text", default="Tag the friend who needs to hear this")
     ap.add_argument("--sign", default="ROAST NIGHT")
     ap.add_argument("--spoiler", default="")
+    ap.add_argument("--no-stage-fx", action="store_true", help="disable moving stage lights and audience")
+    ap.add_argument("--no-laugh", action="store_true", help="disable automatic crowd laughter and applause")
+    ap.add_argument("--laugh-volume", type=float, default=0.42, help="crowd laughter volume (0.0 to 1.0)")
     a = ap.parse_args()
     text = open(a.script, encoding="utf-8").read()
     chunks, timing, notes, dur = analyze(a.audio, text, a.character, a.mode, log=print)
@@ -27,7 +30,9 @@ def main():
     out = a.out or os.path.join(OUT_DIR, os.path.splitext(os.path.basename(a.audio))[0] + ".mp4")
     t0 = time.time()
     render_video(a.audio, chunks, timing, a.character, out, end_text=a.end_text, sign_text=a.sign, spoiler_text=a.spoiler,
-                 preview_seconds=a.preview, workers=a.workers, progress=lambda f, m="": print(f"{f*100:5.1f}% {m}", flush=True) if m else None)
+                 preview_seconds=a.preview, workers=a.workers, stage_fx=not a.no_stage_fx,
+                 auto_laugh=not a.no_laugh, laugh_volume=max(0.0, min(1.0, a.laugh_volume)),
+                 progress=lambda f, m="": print(f"{f*100:5.1f}% {m}", flush=True) if m else None)
     print("Saved", out, f"in {time.time()-t0:.0f}s")
 
 
