@@ -1,19 +1,35 @@
-# 🎤 Standup Studio
+# 🎤 Standup Studio: AI Comedy Reel Maker with Lip-Synced Cartoon Characters
 
 [![GitHub stars](https://img.shields.io/github/stars/sankyn1/standup_studio?style=social)](https://github.com/sankyn1/standup_studio/stargazers)
 
-**Turn a comedy script into a vertical (1080x1920) Reel with a lip-synced cartoon comedian.**
+**Standup Studio turns a comedy script into a vertical 1080x1920 video for Instagram Reels, YouTube Shorts
+and TikTok**, with a talking cartoon comedian, automatic lip sync and Hindi / Hinglish captions.
+Use your own audio (for example from ElevenLabs) or let the built-in Hindi text-to-speech read the script.
+It runs on your own Windows, Mac or Linux computer, with no account and no API key.
 
-Bring **your own audio (e.g. ElevenLabs) + the script**, or **just the script**. The comedian lip-syncs,
-changes expression on each joke, and gets Hindi / Hinglish captions over a comedy-club brick wall.
-Rendering happens on your own computer; your audio and videos are not uploaded anywhere.
+[About](#about-standup-studio) · [Quick start](#quick-start) · [Make a video](#make-your-first-video) ·
+[Characters](#characters) · [FAQ](#faq) · [Troubleshooting](#troubleshooting)
 
 <p align="center">
-  <img src="docs/images/preview.jpg" width="300" alt="A cartoon comedian winking on a brick-wall stage with a Hinglish caption">
+  <img src="docs/images/preview.jpg" width="300" alt="Standup Studio Reel: lip-synced cartoon stand-up comedian with a Hinglish caption on a brick-wall stage">
 </p>
 
 > ⭐ **If Standup Studio saves you some editing time, please [star the repo](https://github.com/sankyn1/standup_studio).**
 > It helps other creators find it, and tells us to keep building.
+
+## About Standup Studio
+Standup Studio is a local video maker for stand-up comedy, roasts and voice-over skits. Editing a talking-character
+video by hand means matching every caption, mouth movement and reaction to the audio. This app does that from your
+script: you check the captions, fix what you want, and render.
+
+It is made for:
+* **Comedy writers** who want to publish jokes without appearing on camera
+* **Reels and Shorts creators** who make Hindi or Hinglish content
+* **Meme and faceless channels** that need a recurring cartoon host
+* **Developers** who want a Python lip-sync and caption rendering project to build on
+
+Your audio and videos stay on your computer. The internet is needed to install, and the first time you use a
+voice or Whisper timing.
 
 ## Features
 * Lip sync, blinking and 11 expressions driven by `[tags]` in your script
@@ -150,6 +166,25 @@ To change the port, copy `.env.example` to `.env` and set `STUDIO_PORT`.
 * *Out of memory or very slow:* set Parallel workers to 1 or 2.
 * *The mouth moves too much or too little:* it follows the loudness of the audio, so a very quiet or very noisy mp3
   changes it. Re-export the audio at normal volume.
+
+## FAQ
+**How do I make a lip-sync cartoon video from audio?**
+Add your mp3, paste the script, click **Create captions**, then **Render full video**.
+
+**Can I make a video without recording my voice?**
+Yes. Choose **Make it from my script** and a built-in Hindi voice reads it.
+
+**Do I need an ElevenLabs account or an API key?**
+No. ElevenLabs is one way to make audio; any mp3 or wav works, and the built-in voices need no account.
+
+**Does it work in English?**
+The captions show the text you paste, so English scripts work with your own audio. The built-in voices are Hindi.
+
+**Can I use my own character?**
+Yes. The [Characters](#characters) page builds one from images you make in an AI image tool.
+
+**What video format does it export?**
+Vertical MP4, 1080x1920 at 30 fps.
 
 ## Project layout
 ```
