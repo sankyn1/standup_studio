@@ -22,10 +22,29 @@ html,body{margin:0;background:transparent}
 .r{font-family:P,D,'DejaVu Sans',sans-serif;font-weight:800;font-size:44px;letter-spacing:5px;color:#fff0ea;
    text-shadow:0 0 8px #ff3b2f,0 0 24px #ff3b2f;border:5px solid #ff8a7a;border-radius:14px;padding:6px 28px;
    background:rgba(60,8,6,.55);box-shadow:0 0 14px #ff3b2f}
+.wm{display:inline-flex;align-items:center;gap:12px;padding:10px 20px;border-radius:999px;
+    background:rgba(12,8,14,.62);border:2px solid rgba(255,255,255,.22);
+    box-shadow:0 4px 18px rgba(0,0,0,.45);font-family:P,D,'DejaVu Sans',sans-serif;color:#fff;white-space:nowrap}
+.wm-ig{width:28px;height:28px;flex:none}
+.wm-txt{display:flex;align-items:baseline;gap:10px;line-height:1.1}
+.wm-name{font-size:25px;font-weight:800;letter-spacing:.3px;color:#fff}
+.wm-id{font-size:22px;font-weight:800;color:#ff8ec7}
 """
 
+_IG_SVG = (
+    "<svg class='wm-ig' viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'>"
+    "<defs><linearGradient id='ig' x1='0' y1='24' x2='24' y2='0' gradientUnits='userSpaceOnUse'>"
+    "<stop offset='0%' stop-color='#ffb84d'/><stop offset='50%' stop-color='#ff4fa3'/><stop offset='100%' stop-color='#8a5cff'/>"
+    "</linearGradient></defs>"
+    "<rect x='2' y='2' width='20' height='20' rx='6' stroke='url(#ig)' stroke-width='2.4'/>"
+    "<circle cx='12' cy='12' r='4.6' stroke='url(#ig)' stroke-width='2.2'/>"
+    "<circle cx='17.5' cy='6.5' r='1.3' fill='#ff8ec7'/>"
+    "</svg>"
+)
 
-def render_images(out_dir, chunk_texts, end_text="", sign_text="", spoiler_text=""):
+
+def render_images(out_dir, chunk_texts, end_text="", sign_text="", spoiler_text="",
+                  watermark_name="", watermark_handle=""):
     """Writes c0.png.. c{n-1}.png (+ end.png, sign.png, spoiler.png when text given) into out_dir."""
     try:
         from playwright.sync_api import sync_playwright
@@ -50,4 +69,14 @@ def render_images(out_dir, chunk_texts, end_text="", sign_text="", spoiler_text=
             page.set_content(f"<style>{css}</style><div id=w><div class='{cls}'>{html.escape(text)}</div></div>")
             page.wait_for_timeout(60)
             page.screenshot(path=os.path.join(out_dir, name + ".png"), omit_background=True)
+        wm_n = (watermark_name or "").strip()
+        wm_h = (watermark_handle or "").strip()
+        if wm_n or wm_h:
+            if wm_h and not wm_h.startswith("@"):
+                wm_h = "@" + wm_h
+            n_html = f"<span class='wm-name'>{html.escape(wm_n)}</span>" if wm_n else ""
+            h_html = f"<span class='wm-id'>{html.escape(wm_h)}</span>" if wm_h else ""
+            page.set_content(f"<style>{css}</style><div class='wm'>{_IG_SVG}<span class='wm-txt'>{n_html}{h_html}</span></div>")
+            page.wait_for_timeout(60)
+            page.locator(".wm").screenshot(path=os.path.join(out_dir, "watermark.png"), omit_background=True)
         browser.close()

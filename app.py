@@ -65,7 +65,8 @@ def config():
         ch = Character(cid)
         chars.append({"id": cid, "name": ch.name, "expressions": ch.names()})
     script, hindi = _read_text(EXAMPLE_SCRIPT), _read_text(EXAMPLE_HINDI)
-    voices = [dict(v, ready=tts.is_ready(v["id"])) for v in tts.VOICES]
+    voices = [dict(v, ready=tts.is_ready(v["id"]), size_mb=(115 if v.get("engine") == "kokoro" else 60))
+              for v in tts.VOICES]
     return {"characters": chars, "fallback": FALLBACK, "default_workers": _default_workers(),
             "has_example": os.path.exists(EXAMPLE_AUDIO) and bool(script), "example_script": script,
             "example_hindi": hindi, "voices": voices}
@@ -173,6 +174,16 @@ class RenderRequest(BaseModel):
     stage_fx: bool = True
     auto_laugh: bool = True
     laugh_volume: float = 0.42
+    aspect: str = "9:16"
+    bg_style: str = "brick"
+    lighting: str = "club"
+    audience_type: str = "cheering"
+    audience_pos: str = "bottom"
+    watermark_on: bool = True
+    watermark_name: str = "Mic Down"
+    watermark_handle: str = "@micd.own"
+    watermark_pos: str = "top-right"
+    watermark_opacity: float = 0.78
 
 
 def _rows_to_inputs(rows, character, offset):
@@ -203,12 +214,24 @@ def _run_job(job, req, audio_path, chunks, timing):
         started = time.time()
         out = os.path.join(OUT_DIR, job["file"])
         try:
+            aspect = req.aspect if req.aspect in ("9:16", "16:9") else "9:16"
+            bg_style = req.bg_style if req.bg_style in ("brick", "curtain", "neon_brick", "minimal") else "brick"
+            lighting = req.lighting if req.lighting in ("club", "warm", "neon", "none") else "club"
+            audience_type = req.audience_type if req.audience_type in ("cheering", "subtle", "none") else "cheering"
+            audience_pos = req.audience_pos if req.audience_pos in ("bottom", "sides", "low") else "bottom"
+            wm_pos = req.watermark_pos if req.watermark_pos in ("top-left", "top-right", "bottom-left", "bottom-right", "center-top") else "top-right"
+            if not req.stage_fx:
+                lighting, audience_type = "none", "none"
             render_video(audio_path, chunks, timing, req.character, out, tail=max(0.0, min(5.0, req.tail)),
                          end_text=req.end_text, sign_text=req.sign, spoiler_text=req.spoiler,
                          preview_seconds=(12 if req.preview else None),
                          workers=max(1, min(8, req.workers or _default_workers())),
                          stage_fx=req.stage_fx, auto_laugh=req.auto_laugh,
-                         laugh_volume=max(0.0, min(1.0, req.laugh_volume)),
+                         laugh_volume=max(0.0, min(1.0, req.laugh_volume)), aspect=aspect,
+                         bg_style=bg_style, lighting=lighting, audience_type=audience_type,
+                         audience_pos=audience_pos, watermark_on=req.watermark_on,
+                         watermark_name=req.watermark_name[:40], watermark_handle=req.watermark_handle[:40],
+                         watermark_pos=wm_pos, watermark_opacity=max(0.2, min(1.0, req.watermark_opacity)),
                          progress=lambda f, m="": job.update(progress=float(f), message=m))
             meta = {"character": Character(req.character).name, "preview": req.preview, "title": job["title"]}
             with open(os.path.splitext(out)[0] + ".json", "w", encoding="utf-8") as f:

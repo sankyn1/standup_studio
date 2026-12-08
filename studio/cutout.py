@@ -61,25 +61,29 @@ def _despill(rgb, key, soft):
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
-def _warp(cut, scale, tx, ty):
+def _warp(cut, scale, tx, ty, canvas_size=(CANVAS_W, CANVAS_H)):
     """Place `cut` on the character canvas: canvas = scale * source + (tx, ty)."""
+    cw, ch = canvas_size
     a = cut[..., 3:4].astype(np.float32) / 255.0
     pre = np.concatenate([cut[..., :3].astype(np.float32) * a, a * 255.0], axis=2)
     if scale < 1:           # blur first so shrinking does not alias the outlines
         pre = cv2.GaussianBlur(pre, (0, 0), max(0.01, 0.45 * (1 / scale - 1)))
     m = np.float32([[scale, 0, tx], [0, scale, ty]])
-    out = cv2.warpAffine(pre, m, (CANVAS_W, CANVAS_H), flags=cv2.INTER_LINEAR, borderValue=0)
+    out = cv2.warpAffine(pre, m, (cw, ch), flags=cv2.INTER_LINEAR, borderValue=0)
     alpha = out[..., 3:4]
     rgb = np.where(alpha > 0.5, out[..., :3] * 255.0 / np.maximum(alpha, 0.5), 0)
     return np.clip(np.concatenate([rgb, alpha], axis=2) + 0.5, 0, 255).astype(np.uint8)
 
 
-def place_base(cut):
-    """Centre the figure, bottom aligned, head near HEAD_TOP. Returns (canvas, scale)."""
+def place_base(cut, canvas_size=(CANVAS_W, CANVAS_H), head_top=None):
+    """Centre the figure, bottom aligned, head near `head_top`. Returns (canvas, scale)."""
+    cw, ch = canvas_size
+    if head_top is None:
+        head_top = HEAD_TOP if ch >= cw else int(round(ch * 0.14))
     ys, xs = np.nonzero(cut[..., 3] > 128)
     x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
-    scale = min((CANVAS_H - HEAD_TOP) / (y1 - y0), CANVAS_W / (x1 - x0))
-    return _warp(cut, scale, CANVAS_W / 2 - scale * (x0 + x1) / 2, CANVAS_H - scale * y1 + 1.0), float(scale)   # +1: no faded bottom row
+    scale = min((ch - head_top) / (y1 - y0), cw / (x1 - x0))
+    return _warp(cut, scale, cw / 2 - scale * (x0 + x1) / 2, ch - scale * y1 + 1.0, canvas_size), float(scale)   # +1: no faded bottom row
 
 
 def _grey(rgba):
@@ -113,5 +117,6 @@ def align(base_canvas, head, cut, initial_scale):
     search(np.arange(0.88, 1.1201, 0.02))
     search(best[1] + np.arange(-0.015, 0.0151, 0.005))
     score, factor, found_x, found_y = best
+    canvas_size = (base_canvas.shape[1], base_canvas.shape[0])
     # found_x/y: where the head box sits in the scaled source, in canvas pixels
-    return _warp(cut, initial_scale * factor, x - found_x, y - found_y), float(score)
+    return _warp(cut, initial_scale * factor, x - found_x, y - found_y, canvas_size), float(score)

@@ -63,9 +63,21 @@ class Synthesize(unittest.TestCase):
     def test_real_voices_speak(self):
         for voice in tts.VOICES:
             rate, speak = tts.speaker(voice["id"], "normal")
-            samples = speak("देख रहा है बिनोद?")
+            sample_text = "Wait, did you push directly to main?" if voice["lang"].startswith("en") else "देख रहा है बिनोद?"
+            samples = speak(sample_text)
             self.assertGreater(len(samples), rate // 2, voice["id"])
             self.assertGreater(np.abs(samples).max(), 3000, voice["id"])
+
+    @unittest.skipUnless(tts.is_ready("kokoro:am_adam"), "kokoro model not downloaded")
+    def test_kokoro_hindi_and_english_voices(self):
+        for vid, text in (("kokoro:hm_omega", "देख रहा है बिनोद?"), ("kokoro:am_adam", "Hello from Standup Studio!")):
+            rate, speak = tts.speaker(vid, "fast")
+            self.assertEqual(rate, 24000)
+            samples = speak(text)
+            self.assertEqual(samples.dtype, np.int16)
+            self.assertGreater(len(samples), rate // 2)
+            self.assertGreater(np.abs(samples).max(), 3000)
+            self.assertEqual(len(speak("...")), 0)
 
 
 class SpeakApi(unittest.TestCase):
@@ -93,6 +105,12 @@ class SpeakApi(unittest.TestCase):
         data = self.post("Bhai, aap logon ne dekha?").json()
         self.addCleanup(os.remove, os.path.join(web_app.UPLOAD_DIR, data["audio_id"]))
         self.assertIn("देवनागरी", data["notes"][0])
+
+    def test_english_kokoro_voice_gets_no_hindi_warning(self):
+        res = self.client.post("/api/speak", data={"script": "Hello everyone, welcome to the show!",
+                                                  "character": "mic_bhai", "voice": "kokoro:am_adam"}).json()
+        self.addCleanup(os.remove, os.path.join(web_app.UPLOAD_DIR, res["audio_id"]))
+        self.assertEqual(res["notes"], [])
 
     def test_empty_script_and_unknown_audio(self):
         self.assertEqual(self.post("  [pause] ").status_code, 400)

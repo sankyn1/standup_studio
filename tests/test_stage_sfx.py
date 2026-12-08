@@ -94,6 +94,45 @@ class StageAndSfxTests(unittest.TestCase):
             self.assertTrue(os.path.isfile(out_mp4))
             self.assertGreater(os.path.getsize(out_mp4), 50_000)
 
+    def test_16_9_landscape_render_and_framing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wav = os.path.join(tmp, "speech.wav")
+            _write_tone_wav(wav, dur=4.0)
+            out_mp4 = os.path.join(tmp, "preview_16_9.mp4")
+            chunks = [{"text": "Wide stage test!", "expr": "laughing"}]
+            timing = [[0.0, 4.0]]
+            render.render_video(wav, chunks, timing, "mic_didi", out_mp4, preview_seconds=2.0,
+                                workers=1, stage_fx=True, auto_laugh=True, aspect="16:9")
+            self.assertTrue(os.path.isfile(out_mp4))
+            self.assertGreater(os.path.getsize(out_mp4), 50_000)
+
+    def test_custom_stage_styles_and_watermark(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            wav = os.path.join(tmp, "speech.wav")
+            _write_tone_wav(wav, dur=3.0)
+            x = A.decode_mono16k(wav)
+            env = A.envelope(x, 30, 120, 3.0)
+            env_path = os.path.join(tmp, "env.npz")
+            np.savez(env_path, env=env, hopen=env * 0.5, envs=env)
+            caps_dir = os.path.join(tmp, "caps")
+            C.render_images(caps_dir, ["Hello"], "", "ROAST NIGHT", "",
+                            watermark_name="Mic Down", watermark_handle="micd.own")
+            self.assertTrue(os.path.isfile(os.path.join(caps_dir, "watermark.png")))
+
+            base_spec = {
+                "char": "new_character", "caps_dir": caps_dir, "timing": [[0.0, 3.0]], "exprs": ["laughing"],
+                "n_chunks": 1, "dur": 3.0, "total": 4.0, "env_path": env_path, "caption_y": 720,
+                "punch": True, "spoiler_secs": 4.2, "width": 1920, "height": 1080,
+                "bg_style": "curtain", "lighting": "neon", "audience_type": "subtle",
+                "audience_pos": "sides", "watermark_pos": "top-right", "watermark_opacity": 0.85,
+                "laugh_windows": [[0.5, 2.8, "laugh"]],
+            }
+            f_curtain = render.Renderer(base_spec).frame(30)
+            f_minimal = render.Renderer({**base_spec, "bg_style": "minimal", "lighting": "warm",
+                                         "audience_type": "none", "watermark_pos": "bottom-left"}).frame(30)
+            self.assertEqual(f_curtain.shape, (1080, 1920, 3))
+            self.assertGreater(float(np.abs(f_curtain.astype(np.float32) - f_minimal.astype(np.float32)).mean()), 4.0)
+
 
 if __name__ == "__main__":
     unittest.main()

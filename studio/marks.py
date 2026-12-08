@@ -26,7 +26,8 @@ def mouth_curve(points):
     return {"xl": xl, "xr": xr, "cy": [round(float(v), 2) for v in np.polyval(fit, np.arange(xl, xr + 1))]}
 
 
-def check_marks(marks):
+def check_marks(marks, size=(CANVAS_W, CANVAS_H)):
+    cw, ch = size
     try:
         mouth = [[float(a), float(b)] for a, b in marks["mouth"]]
         eyes = [[float(v) for v in e] for e in marks["eyes"]]
@@ -38,19 +39,20 @@ def check_marks(marks):
     if mouth[2][0] - mouth[0][0] < 20:
         raise ValueError("The mouth is too narrow. Drag its ends further apart.")
     ys = np.array(mouth_curve(mouth)["cy"])
-    if (mouth[0][0] < MARGIN or mouth[2][0] > CANVAS_W - MARGIN
-            or ys.min() < MARGIN or ys.max() > CANVAS_H - 2 * MARGIN):
+    if (mouth[0][0] < MARGIN or mouth[2][0] > cw - MARGIN
+            or ys.min() < MARGIN or ys.max() > ch - 2 * MARGIN):
         raise ValueError("The mouth is outside the picture. Move its points onto the face.")
     for x, y, w, h in eyes:
-        if w < 4 or h < 4 or x < 0 or y < 0 or x + w > CANVAS_W or y + h > CANVAS_H:
+        if w < 4 or h < 4 or x < 0 or y < 0 or x + w > cw or y + h > ch:
             raise ValueError("Keep both eye ovals inside the picture.")
     if any(not 0 <= v <= 255 for v in skin):
         raise ValueError("The skin colour is not valid.")
 
 
-def check_head(head):
+def check_head(head, size=(CANVAS_W, CANVAS_H)):
+    cw, ch = size
     x, y, w, h = (float(v) for v in head)
-    if w < 100 or h < 100 or x < 0 or y < 0 or x + w > CANVAS_W or y + h > CANVAS_H - 20:
+    if w < 100 or h < 100 or x < 0 or y < 0 or x + w > cw or y + h > ch - 20:
         raise ValueError("Keep the head box inside the picture, around the whole head.")
 
 
@@ -88,12 +90,13 @@ def to_config(marks):
 
 def preview(canvas, marks, head, mouth_open):
     """Mouth closed, mouth open and mid-blink side by side, drawn by the video renderer."""
-    check_marks(marks)
-    fake = SimpleNamespace(S=1.0, y_off=0, cfg={"expressions": {"x": to_config(marks)}, "mouth_open_max": mouth_open})
+    ch, cw = canvas.shape[:2]
+    check_marks(marks, size=(cw, ch))
+    fake = SimpleNamespace(S=1.0, x_off=0, y_off=0, cfg={"expressions": {"x": to_config(marks)}, "mouth_open_max": mouth_open})
     a = canvas[..., 3:4].astype(np.float32) / 255.0
     flat = (canvas[..., :3] * a + np.array([92, 66, 78], np.float32) * (1 - a)).astype(np.uint8)
     x, y, w, h = (int(v) for v in head)
-    crop = (max(0, x - 10), max(0, y - 10), min(CANVAS_W, x + w + 10), min(CANVAS_H, y + h + 20))
+    crop = (max(0, x - 10), max(0, y - 10), min(cw, x + w + 10), min(ch, y + h + 20))
     panels = []
     for opened, blink in ((0.0, 0.0), (0.85, 0.0), (0.0, 1.0)):
         rgb = np.ascontiguousarray(flat.copy())

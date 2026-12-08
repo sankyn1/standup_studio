@@ -29,7 +29,7 @@ def speak(script_text, char_name, voice_id, speed, out_path, max_chars=46):
     rate, say = tts.speaker(voice_id, speed)
     timing, dur = tts.synthesize(chunks, rate, say, out_path)
     notes = []
-    if _hindi_share(script_text) < 0.5:
+    if tts.voice_lang(voice_id).startswith("hi") and _hindi_share(script_text) < 0.5:
         notes.append("These voices are Hindi: words typed in Roman letters are read as if they were English. "
                      "For a natural sound, write the Hindi in \u0926\u0947\u0935\u0928\u093e\u0917\u0930\u0940.")
     return chunks, timing, notes, dur

@@ -20,6 +20,7 @@
   <symbol id="i-face" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01M8.5 14.5a4.5 4.5 0 0 0 7 0"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-stage" viewBox="0 0 24 24"><path d="M4 4h16M7 4l-2 10M17 4l2 10M12 4v6M4 20h16"/><circle cx="12" cy="14" r="2.5"/></symbol>
 </svg>
 
 <a class="skip" href="#main">Skip to content</a>
@@ -28,6 +29,7 @@
     <a class="brand" href="#create"><svg class="ic"><use href="#i-mic"/></svg><span>Standup Studio</span></a>
     <nav class="tabs" aria-label="Main">
       <a href="#create" data-tab="create"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Create</a>
+      <a href="#stage" data-tab="stage"><svg class="ic" aria-hidden="true"><use href="#i-stage"/></svg>Stage</a>
       <a href="#characters" data-tab="characters"><svg class="ic" aria-hidden="true"><use href="#i-face"/></svg>Characters</a>
       <a href="#library" data-tab="library"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg>Library <span class="count" id="libCount" hidden></span></a>
     </nav>
@@ -56,7 +58,7 @@
             <legend class="sr">Where the audio comes from</legend>
             <div class="seg">
               <label><input type="radio" name="source" value="file" checked><span><strong>Use my audio</strong><small>ElevenLabs or any recording</small></span></label>
-              <label><input type="radio" name="source" value="voice"><span><strong>Make it from my script</strong><small>A Hindi voice on this computer</small></span></label>
+              <label><input type="radio" name="source" value="voice"><span><strong>Make it from my script</strong><small>Local Piper &amp; Kokoro-82M voices</small></span></label>
             </div>
           </fieldset>
           <div class="grid2" id="voiceOpts" hidden>
@@ -120,9 +122,16 @@
         <section class="card" aria-labelledby="h-opt">
           <details>
             <summary><span class="num">+</span><h2 id="h-opt">Video options</h2></summary>
+            <label class="field"><span>Video size</span>
+              <select id="aspect">
+                <option value="9:16" selected>9:16 Vertical (Reels / Shorts)</option>
+                <option value="16:9">16:9 Landscape (YouTube 1080p)</option>
+              </select>
+            </label>
             <label class="field"><span>Neon sign text <em>blank = none</em></span><input type="text" id="sign" value="ROAST NIGHT"></label>
             <label class="field"><span>End card text <em>blank = none</em></span><input type="text" id="endText" value="Tag the friend who needs to hear this"></label>
-            <label class="check"><input type="checkbox" id="stageFx" checked><span>Moving stage lights &amp; cheering audience</span></label>
+            <label class="check"><input type="checkbox" id="stageFx" checked><span>Enable stage lighting &amp; audience</span></label>
+            <p class="hint" style="margin:-2px 0 12px"><span id="stageSummary">Brick · Club lights · Cheering audience · Mic Down (@micd.own)</span> · <a href="#stage">Customize in Stage</a></p>
             <label class="check"><input type="checkbox" id="autoLaugh" checked><span>Add automatic crowd laughter &amp; applause</span></label>
             <label class="field" id="laughVolField"><span>Crowd laugh volume <output id="laughVolOut">42%</output></span>
               <input type="range" id="laughVol" min="0.1" max="1" step="0.05" value="0.42"></label>
@@ -138,9 +147,12 @@
       </div>
 
       <aside class="stage" aria-label="Preview and render">
-        <div class="phone">
+        <div class="phone" id="createPhone">
+          <div class="stage-beams" id="createBeams"></div>
           <span class="neon" id="neon">ROAST NIGHT</span>
           <img id="stageImg" alt="">
+          <div class="stage-crowd" id="createCrowd"></div>
+          <span class="wm-badge" id="createWm"></span>
           <p class="bubble" id="stageCap">Your caption shows here</p>
           <video id="stageVideo" controls playsinline hidden></video>
         </div>
@@ -157,6 +169,95 @@
           <a class="btn good block" id="btnDownload" hidden><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download video</a>
         </div>
         <p class="hint center" id="renderHint">Create captions to unlock rendering.</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= STAGE & BRANDING ================= -->
+  <section id="view-stage" class="view" hidden>
+    <div class="hero">
+      <h1>Stage, lighting &amp; watermark</h1>
+      <p>Choose your comedy club backdrop, lighting rig, crowd placement, and Instagram watermark. Changes apply automatically when rendering.</p>
+    </div>
+
+    <div class="layout">
+      <div class="steps">
+        <section class="card" aria-labelledby="h-bg">
+          <div class="card-head"><span class="num">1</span><h2 id="h-bg">Background &amp; lighting</h2></div>
+          <fieldset class="field">
+            <legend>Background style</legend>
+            <div class="seg grid2">
+              <label><input type="radio" name="bgStyle" value="brick" checked><span><strong>Classic Brick</strong><small>Warm comedy club wall</small></span></label>
+              <label><input type="radio" name="bgStyle" value="curtain"><span><strong>Velvet Curtain</strong><small>Crimson theatre drape</small></span></label>
+              <label><input type="radio" name="bgStyle" value="neon_brick"><span><strong>Midnight Brick</strong><small>Dark club slate wall</small></span></label>
+              <label><input type="radio" name="bgStyle" value="minimal"><span><strong>Minimal Dark</strong><small>Clean dark spotlight</small></span></label>
+            </div>
+          </fieldset>
+          <fieldset class="field">
+            <legend>Lighting type</legend>
+            <div class="seg grid2">
+              <label><input type="radio" name="lighting" value="club" checked><span><strong>Club Sweeping</strong><small>Truss + pink/amber beams</small></span></label>
+              <label><input type="radio" name="lighting" value="neon"><span><strong>Neon Party</strong><small>Vivid magenta &amp; cyan</small></span></label>
+              <label><input type="radio" name="lighting" value="warm"><span><strong>Warm Overhead</strong><small>Golden stand-up spot</small></span></label>
+              <label><input type="radio" name="lighting" value="none"><span><strong>Soft Static</strong><small>No moving beams</small></span></label>
+            </div>
+          </fieldset>
+        </section>
+
+        <section class="card" aria-labelledby="h-aud">
+          <div class="card-head"><span class="num">2</span><h2 id="h-aud">Audience</h2></div>
+          <fieldset class="field">
+            <legend>Audience type</legend>
+            <div class="seg grid3">
+              <label><input type="radio" name="audienceType" value="cheering" checked><span><strong>Cheering</strong><small>Hands up on laughs</small></span></label>
+              <label><input type="radio" name="audienceType" value="subtle"><span><strong>Seated</strong><small>Subtle crowd sway</small></span></label>
+              <label><input type="radio" name="audienceType" value="none"><span><strong>None</strong><small>No crowd</small></span></label>
+            </div>
+          </fieldset>
+          <fieldset class="field" id="audPosField">
+            <legend>Where to place audience</legend>
+            <div class="seg grid3">
+              <label><input type="radio" name="audiencePos" value="bottom" checked><span><strong>Bottom row</strong><small>Full foreground</small></span></label>
+              <label><input type="radio" name="audiencePos" value="sides"><span><strong>Sides only</strong><small>Center stays open</small></span></label>
+              <label><input type="radio" name="audiencePos" value="low"><span><strong>Extra low</strong><small>Compact at edge</small></span></label>
+            </div>
+          </fieldset>
+        </section>
+
+        <section class="card" aria-labelledby="h-wm">
+          <div class="card-head"><span class="num">3</span><h2 id="h-wm">Instagram watermark</h2></div>
+          <label class="check"><input type="checkbox" id="wmOn" checked><span>Show Instagram watermark on videos</span></label>
+          <div id="wmFields">
+            <div class="grid2">
+              <label class="field"><span>Page name</span><input type="text" id="wmName" maxlength="40" value="Mic Down" placeholder="Mic Down"></label>
+              <label class="field"><span>Instagram ID</span><input type="text" id="wmHandle" maxlength="40" value="@micd.own" placeholder="@micd.own"></label>
+            </div>
+            <fieldset class="field">
+              <legend>Where to place watermark</legend>
+              <div class="seg grid3">
+                <label><input type="radio" name="wmPos" value="top-left"><span><strong>Top Left</strong><small>Upper corner</small></span></label>
+                <label><input type="radio" name="wmPos" value="top-right" checked><span><strong>Top Right</strong><small>Upper corner</small></span></label>
+                <label><input type="radio" name="wmPos" value="center-top"><span><strong>Center Top</strong><small>Below neon sign</small></span></label>
+                <label><input type="radio" name="wmPos" value="bottom-left"><span><strong>Bottom Left</strong><small>Lower corner</small></span></label>
+                <label><input type="radio" name="wmPos" value="bottom-right"><span><strong>Bottom Right</strong><small>Lower corner</small></span></label>
+              </div>
+            </fieldset>
+            <label class="field"><span>Watermark opacity <output id="wmOpacityOut">78%</output></span>
+              <input type="range" id="wmOpacity" min="0.25" max="1" step="0.05" value="0.78"></label>
+          </div>
+        </section>
+      </div>
+
+      <aside class="stage" aria-label="Stage preview">
+        <div class="phone" id="stagePreviewPhone">
+          <div class="stage-beams" id="stagePreviewBeams"></div>
+          <span class="neon" id="stagePreviewNeon">ROAST NIGHT</span>
+          <img id="stagePreviewImg" alt="">
+          <div class="stage-crowd" id="stagePreviewCrowd"></div>
+          <span class="wm-badge" id="stagePreviewWm"></span>
+          <p class="bubble" id="stagePreviewCap">Mic Down stage preview</p>
+        </div>
+        <a class="btn primary block" href="#create">Use this stage on Create</a>
       </aside>
     </div>
   </section>

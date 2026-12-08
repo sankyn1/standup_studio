@@ -5,7 +5,13 @@ const state = {
   rows: [], expressions: [], fallback: {}, exampleScript: "", exampleHindi: "", voices: [], job: null, videos: [],
   filter: "all", stopAt: null,
 };
-const SAVED = ["script", "sign", "endText", "spoilerText", "tail", "workers", "maxChars", "voice", "speed", "laughVol"];
+const SAVED = ["script", "sign", "endText", "spoilerText", "tail", "workers", "maxChars", "voice", "speed", "laughVol", "aspect", "wmName", "wmHandle", "wmOpacity"];
+const RADIOS = ["bgStyle", "lighting", "audienceType", "audiencePos", "wmPos"];
+const radio = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value;
+const setRadio = (name, val) => {
+  const el = document.querySelector(`input[name="${name}"][value="${val}"]`);
+  if (el) el.checked = true;
+};
 /* Changing any of these after the voice is made means the audio no longer matches. */
 const VOICE_INPUTS = ["script", "voice", "speed", "maxChars"];
 const source = () => document.querySelector('input[name="source"]:checked').value;
@@ -54,8 +60,8 @@ const current = () => state.characters.find((c) => c.id === state.character);
 
 /* ---------------------------------------------------------------- navigation */
 function route() {
-  const tab = ["#library", "#characters"].includes(location.hash) ? location.hash.slice(1) : "create";
-  ["create", "library", "characters"].forEach((v) => { $("view-" + v).hidden = tab !== v; });
+  const tab = ["#stage", "#library", "#characters"].includes(location.hash) ? location.hash.slice(1) : "create";
+  ["create", "stage", "library", "characters"].forEach((v) => { $("view-" + v).hidden = tab !== v; });
   document.querySelectorAll("[data-tab]").forEach((a) => {
     if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
@@ -83,7 +89,7 @@ function applySource() {
 }
 function showVoiceNote() {
   const v = state.voices.find((x) => x.id === $("voice").value);
-  $("voiceNote").textContent = v && !v.ready ? "Downloads about 60 MB the first time." : "";
+  $("voiceNote").textContent = v && !v.ready ? `Downloads about ${v.size_mb || 60} MB the first time.` : "";
 }
 function setAudio(file) {
   if (!file || source() !== "file") return;
@@ -164,8 +170,13 @@ function showStage(expr, caption) {
   state.expr = expr;
   $("stageVideo").pause();
   $("stageVideo").hidden = true;
-  $("stageImg").src = imageUrl(state.character, expr);
+  const src = imageUrl(state.character, expr);
+  $("stageImg").src = src;
   $("stageImg").alt = `${current().name}, ${expr} expression`;
+  if ($("stagePreviewImg")) {
+    $("stagePreviewImg").src = src;
+    $("stagePreviewImg").alt = `${current().name}, ${expr} expression`;
+  }
   if (caption !== undefined) $("stageCap").textContent = caption || "Your caption shows here";
   document.querySelectorAll("#exprStrip button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.expr === expr)));
 }
@@ -328,6 +339,16 @@ async function startRender(preview) {
     sign: $("sign").value, end_text: $("endText").value, spoiler: $("spoilerOn").checked ? $("spoilerText").value : "",
     tail: Number($("tail").value), offset: Number($("offset").value), workers: Number($("workers").value),
     stage_fx: $("stageFx").checked, auto_laugh: $("autoLaugh").checked, laugh_volume: Number($("laughVol").value),
+    aspect: $("aspect").value,
+    bg_style: radio("bgStyle") || "brick",
+    lighting: $("stageFx").checked ? (radio("lighting") || "club") : "none",
+    audience_type: $("stageFx").checked ? (radio("audienceType") || "cheering") : "none",
+    audience_pos: radio("audiencePos") || "bottom",
+    watermark_on: $("wmOn").checked,
+    watermark_name: $("wmName").value.trim(),
+    watermark_handle: $("wmHandle").value.trim(),
+    watermark_pos: radio("wmPos") || "top-right",
+    watermark_opacity: Number($("wmOpacity").value),
   };
   $("btnFull").disabled = $("btnPreview").disabled = true;
   try {
@@ -428,10 +449,62 @@ function openViewer(v, url) {
 }
 
 /* ---------------------------------------------------------------- settings */
+function crowdSvg(type, pos) {
+  if (type === "none") return "";
+  const seats = pos === "sides"
+    ? [28, 72, 228, 272]
+    : [26, 68, 114, 186, 232, 274];
+  const dy = pos === "low" ? 16 : 0;
+  const shapes = seats.map((cx, i) => {
+    const raise = type === "cheering" && (cx < 90 || cx > 210);
+    const hands = raise
+      ? `<path d="M${cx - 12} ${48 + dy} Q${cx - 18} ${30 + dy} ${cx - 14} ${14 + dy} M${cx + 12} ${48 + dy} Q${cx + 18} ${30 + dy} ${cx + 14} ${14 + dy}" stroke="#120c10" stroke-width="5" stroke-linecap="round" fill="none"/>`
+      : "";
+    return `${hands}<ellipse cx="${cx}" cy="${66 + dy}" rx="19" ry="22" fill="#120c10" stroke="#424a62" stroke-width="1.2"/><circle cx="${cx}" cy="${36 + dy + (i % 2) * 3}" r="9.5" fill="#120c10" stroke="#424a62" stroke-width="1.2"/>`;
+  }).join("");
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 72' preserveAspectRatio='none'>${shapes}</svg>`)}")`;
+}
+
+function renderStagePreview(phoneId, beamsId, crowdId, wmId, neonId) {
+  const phone = $(phoneId);
+  if (!phone) return;
+  const fx = $("stageFx").checked;
+  const bg = radio("bgStyle") || "brick";
+  const lit = fx ? (radio("lighting") || "club") : "none";
+  const aud = fx ? (radio("audienceType") || "cheering") : "none";
+  const audPos = radio("audiencePos") || "bottom";
+  const wide = $("aspect").value === "16:9";
+  phone.className = `phone bg-${bg}${wide ? " wide" : ""}`;
+  $(beamsId).className = `stage-beams lit-${lit}`;
+  $(crowdId).style.backgroundImage = crowdSvg(aud, audPos);
+
+  const wm = $(wmId);
+  const wmOn = $("wmOn").checked;
+  const wName = $("wmName").value.trim();
+  const wHandleRaw = $("wmHandle").value.trim();
+  const wHandle = wHandleRaw ? (wHandleRaw.startsWith("@") ? wHandleRaw : "@" + wHandleRaw) : "";
+  if (wmOn && (wName || wHandle)) {
+    wm.hidden = false;
+    wm.className = `wm-badge pos-${radio("wmPos") || "top-right"}`;
+    wm.style.opacity = $("wmOpacity").value;
+    wm.replaceChildren();
+    const dot = el("span", { textContent: "●", style: "color:#ff4fa3" });
+    wm.append(dot);
+    if (wName) wm.append(el("span", { textContent: wName }));
+    if (wHandle) wm.append(el("b", { textContent: wHandle }));
+  } else {
+    wm.hidden = true;
+  }
+  const signTxt = $("sign").value;
+  $(neonId).textContent = signTxt;
+  $(neonId).hidden = !signTxt.trim();
+}
+
 function save() {
   try {
     const entries = [...SAVED.map((id) => [id, $(id).value]), ["source", source()],
-                     ["stageFx", $("stageFx").checked], ["autoLaugh", $("autoLaugh").checked]];
+                     ["stageFx", $("stageFx").checked], ["autoLaugh", $("autoLaugh").checked],
+                     ["wmOn", $("wmOn").checked], ...RADIOS.map((n) => [n, radio(n)])];
     localStorage.setItem("studio", JSON.stringify(Object.fromEntries(entries)));
   } catch { /* private mode */ }
 }
@@ -439,8 +512,10 @@ function restore() {
   try {
     const data = JSON.parse(localStorage.getItem("studio") || "{}");
     SAVED.forEach((id) => { if (data[id] !== undefined) $(id).value = data[id]; });
+    RADIOS.forEach((n) => { if (data[n]) setRadio(n, data[n]); });
     if (typeof data.stageFx === "boolean") $("stageFx").checked = data.stageFx;
     if (typeof data.autoLaugh === "boolean") $("autoLaugh").checked = data.autoLaugh;
+    if (typeof data.wmOn === "boolean") $("wmOn").checked = data.wmOn;
     if (data.source === "voice") document.querySelector('input[name="source"][value="voice"]').checked = true;
     if (!$("voice").value) $("voice").selectedIndex = 0;
   } catch { /* ignore a bad saved value */ }
@@ -451,10 +526,15 @@ function syncOutputs() {
   $("workersOut").textContent = $("workers").value;
   $("laughVolOut").textContent = Math.round(Number($("laughVol").value) * 100) + "%";
   $("laughVolField").hidden = !$("autoLaugh").checked;
+  $("wmOpacityOut").textContent = Math.round(Number($("wmOpacity").value) * 100) + "%";
+  $("wmFields").hidden = !$("wmOn").checked;
+  $("audPosField").hidden = radio("audienceType") === "none";
+  renderStagePreview("createPhone", "createBeams", "createCrowd", "createWm", "neon");
+  renderStagePreview("stagePreviewPhone", "stagePreviewBeams", "stagePreviewCrowd", "stagePreviewWm", "stagePreviewNeon");
+  const wmLabel = $("wmOn").checked ? ($("wmHandle").value.trim() || $("wmName").value.trim() || "On") : "Off";
+  $("stageSummary").textContent = `${radio("bgStyle")} · ${radio("lighting")} · ${radio("audienceType")} (${radio("audiencePos")}) · Watermark: ${wmLabel}`;
   const off = Number($("offset").value);
   $("offsetOut").textContent = (off > 0 ? "+" : "") + off.toFixed(2) + "s";
-  $("neon").textContent = $("sign").value;
-  $("neon").hidden = !$("sign").value.trim();
   $("spoilerField").hidden = !$("spoilerOn").checked;
   $("whisperOpts").hidden = source() === "voice" || document.querySelector('input[name="mode"]:checked').value !== "whisper";
 }
