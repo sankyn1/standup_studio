@@ -111,7 +111,8 @@ class Drafts(Base):
             maker.add_image(d["id"], "angry", f.read())
         maker.save(d["id"])
         after = self.read("mic_bhai")
-        self.assertEqual({k: v for k, v in after["expressions"].items() if k != "angry"}, before["expressions"])
+        self.assertEqual({k: v for k, v in after["expressions"].items() if k != "angry"},
+                         {k: v for k, v in before["expressions"].items() if k != "angry"})
         self.assertEqual(after["head_mask"], before["head_mask"])
         self.assertIn("angry", after["expressions"])
 
