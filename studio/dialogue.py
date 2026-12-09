@@ -7,6 +7,38 @@ from .script_parse import parse_script
 
 CAST_COLORS = ["#ff4fa3", "#3dd7ff", "#ffb84d", "#3ddc97"]
 _PREFIX_RE = re.compile(r"^\s*([A-Za-z0-9_ .-]{1,40}):\s*(.*)$")
+_CUE_RE = re.compile(r"\[(cam|enter|exit|scene|bgm|sfx|transition|gesture)\s*:\s*([A-Za-z0-9_-]+)\]", re.IGNORECASE)
+_VALID_CAMS = {"wide", "closeup", "twoshot", "pan_left", "pan_right", "shake", "cut"}
+_VALID_DIRS = {"left", "right"}
+_VALID_SCENES = {"stage", "living_room", "office", "cafe", "street", "phone_call"}
+_VALID_TRANSITIONS = {"crossfade", "fade_black", "whip_pan", "cut"}
+
+
+def extract_cues(text):
+    """Strip inline `[cam/enter/exit/scene/bgm/sfx/transition/gesture: ...]` directives from text."""
+    cues = {}
+
+    def _collect(m):
+        kind = m.group(1).lower()
+        val = m.group(2).lower().replace("-", "_")
+        if kind == "cam" and val in _VALID_CAMS:
+            cues["cam"] = val
+        elif kind in ("enter", "exit") and val in _VALID_DIRS:
+            cues["motion"] = f"{kind}_{val}"
+        elif kind == "scene" and val in _VALID_SCENES:
+            cues["scene"] = val
+        elif kind == "transition" and val in _VALID_TRANSITIONS:
+            cues["transition"] = val
+        elif kind == "bgm":
+            cues["bgm"] = val
+        elif kind == "sfx":
+            cues.setdefault("sfx", []).append(val)
+        elif kind == "gesture":
+            cues["gesture"] = val
+        return ""
+
+    cleaned = re.sub(r" {2,}", " ", _CUE_RE.sub(_collect, text or "")).strip()
+    return cleaned, cues
 
 _REACT_TABLE = {
     "laughing": ("laughing", "smirk", "wink"),
@@ -88,11 +120,19 @@ def parse_dialogue(script_text, cast, tag_map, max_chars=46, breaks=True):
 
     chunks = []
     for turn_idx, (speaker, body) in enumerate(turns):
-        parsed = parse_script(body, tag_map, valid_by_char[speaker], max_chars=max_chars, breaks=breaks)
+        clean_body, cues = extract_cues(body)
+        parsed = parse_script(clean_body, tag_map, valid_by_char[speaker], max_chars=max_chars, breaks=breaks)
         listeners = [cid for cid in cast_ids if cid != speaker]
         for ci, ch in enumerate(parsed):
             ch["speaker"] = speaker
             ch["reactions"] = infer_reactions(ch["expr"], ch["text"], listeners, valid_by_char, turn_idx + ci)
+            for key in ("cam", "scene", "bgm", "transition", "gesture"):
+                if cues.get(key):
+                    ch[key] = cues[key]
+            if cues.get("motion") and ci == 0:
+                ch["motion"] = cues["motion"]
+            if cues.get("sfx") and ci == 0:
+                ch["sfx"] = cues["sfx"]
             chunks.append(ch)
         if breaks and parsed and turn_idx < len(turns) - 1:
             if chunks[-1].get("gap") != "pause":

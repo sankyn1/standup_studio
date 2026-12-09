@@ -11,8 +11,9 @@ from studio.expressions import FALLBACK, resolve
 from studio.character import list_characters, Character
 from studio.config import CHAR_DIR, FONT_DIR, OUT_DIR, ROOT
 from studio.maker_api import make_router
-from studio.pipeline import analyze, speak
+from studio.pipeline import analyze, speak, speak_dialogue
 from studio.render import render_video
+from studio import movie as MV
 from studio import tts
 
 WEB_DIR = os.path.join(ROOT, "web")
@@ -143,6 +144,46 @@ def do_speak(script: str = Form(""), character: str = Form(...), voice: str = Fo
     return _captions_reply(ch, audio_id, chunks, timing, notes, dur)
 
 
+class CastMember(BaseModel):
+    char: str
+    voice: str
+    speed: str = "normal"
+
+
+class DialogueSpeakRequest(BaseModel):
+    cast: list[CastMember]
+    script: str = ""
+    max_chars: int = 46
+
+
+@app.post("/api/dialogue/speak")
+def do_dialogue_speak(req: DialogueSpeakRequest):
+    if len(req.cast) < 2 or len(req.cast) > 4:
+        raise HTTPException(400, "Pick between 2 and 4 characters.")
+    cast = []
+    for c in req.cast:
+        ch = _character(c.char)
+        cast.append({"char": c.char, "name": ch.name, "voice": c.voice, "speed": c.speed, "expressions": ch.names()})
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    audio_id = uuid.uuid4().hex + ".wav"
+    path = os.path.join(UPLOAD_DIR, audio_id)
+    try:
+        with SPEAK_LOCK:
+            chunks, timing, notes, dur = speak_dialogue(req.script, cast, path, max(24, min(70, req.max_chars)))
+    except Exception as e:
+        if os.path.exists(path):
+            os.remove(path)
+        raise HTTPException(400, str(e))
+    rows = [{"text": c["text"], "start": round(t[0], 2), "end": round(t[1], 2),
+             "speaker": c["speaker"], "expr": c["expr"], "reactions": c.get("reactions", {}),
+             "cam": c.get("cam"), "motion": c.get("motion"),
+             "scene": c.get("scene"), "bgm": c.get("bgm"),
+             "sfx": c.get("sfx"), "transition": c.get("transition"),
+             "gesture": c.get("gesture")}
+            for c, t in zip(chunks, timing)]
+    return {"audio_id": audio_id, "rows": rows, "duration": round(dur, 2), "notes": notes}
+
+
 @app.get("/api/audio/{audio_id}")
 def audio_file(audio_id: str):
     try:
@@ -157,6 +198,15 @@ class Row(BaseModel):
     start: float
     end: float
     expr: str = ""
+    speaker: str | None = None
+    reactions: dict[str, str] | None = None
+    cam: str | None = None
+    motion: str | None = None
+    scene: str | None = None
+    bgm: str | None = None
+    sfx: list[str] | None = None
+    transition: str | None = None
+    gesture: str | None = None
 
 
 class RenderRequest(BaseModel):
@@ -164,6 +214,8 @@ class RenderRequest(BaseModel):
     audio_name: str = "video"
     character: str
     rows: list[Row]
+    cast: list[str] | None = None
+    layout: str = "stage"
     preview: bool = False
     sign: str = ""
     spoiler: str = ""
@@ -175,6 +227,15 @@ class RenderRequest(BaseModel):
     auto_laugh: bool = True
     laugh_volume: float = 0.42
     aspect: str = "9:16"
+    quality: str = "hd"
+    fps: int = 30
+    cinema_cam: bool = False
+    face_each_other: bool = False
+    scene: str = "stage"
+    bgm: str = "none"
+    bgm_volume: float = 0.22
+    sfx_volume: float = 0.45
+    subtitle_style: str = "reel"
     bg_style: str = "brick"
     lighting: str = "club"
     audience_type: str = "cheering"
@@ -186,8 +247,17 @@ class RenderRequest(BaseModel):
     watermark_opacity: float = 0.78
 
 
-def _rows_to_inputs(rows, character, offset):
-    valid = set(Character(character).names())
+def _rows_to_inputs(rows, character, offset, cast_ids=None):
+    cast_ids = list(dict.fromkeys(cast_ids)) if cast_ids else None
+    if cast_ids:
+        if len(cast_ids) < 2 or len(cast_ids) > 4:
+            raise HTTPException(400, "Pick between 2 and 4 characters.")
+        for cid in cast_ids:
+            _character(cid)
+        valid_by = {cid: set(Character(cid).names()) for cid in cast_ids}
+    else:
+        valid_by = {character: set(Character(character).names())}
+
     chunks, timing = [], []
     for n, r in enumerate(rows, 1):
         text = r.text.strip()
@@ -196,8 +266,31 @@ def _rows_to_inputs(rows, character, offset):
         s, e = r.start + offset, r.end + offset
         if e <= s:
             raise HTTPException(400, f"Caption {n}: End must be after Start.")
+        spk = r.speaker if (cast_ids and r.speaker in valid_by) else (cast_ids[0] if cast_ids else character)
         ex = r.expr.strip().lower()
-        chunks.append({"text": text, "expr": resolve(ex, valid)})
+        chunk = {"text": text, "expr": resolve(ex, valid_by[spk])}
+        if r.cam:
+            chunk["cam"] = r.cam.strip().lower()
+        if r.motion:
+            chunk["motion"] = r.motion.strip().lower()
+        if r.scene:
+            chunk["scene"] = r.scene.strip().lower()
+        if r.bgm:
+            chunk["bgm"] = r.bgm.strip().lower()
+        if r.sfx:
+            chunk["sfx"] = [s.strip().lower() for s in r.sfx if s and s.strip()]
+        if r.transition:
+            chunk["transition"] = r.transition.strip().lower()
+        if r.gesture:
+            chunk["gesture"] = r.gesture.strip().lower()
+        if cast_ids:
+            chunk["speaker"] = spk
+            raw_react = r.reactions or {}
+            chunk["reactions"] = {
+                cid: resolve((raw_react.get(cid) or "deadpan").strip().lower(), valid_by[cid])
+                for cid in cast_ids if cid != spk
+            }
+        chunks.append(chunk)
         timing.append([max(0.0, s), e])
     if not chunks:
         raise HTTPException(400, "There are no captions. Analyze the audio first.")
@@ -208,7 +301,7 @@ def _rows_to_inputs(rows, character, offset):
     return chunks, timing
 
 
-def _run_job(job, req, audio_path, chunks, timing):
+def _run_job(job, req, audio_path, chunks, timing, cast_spec=None):
     with RENDER_LOCK:
         job.update(status="running", message="Starting")
         started = time.time()
@@ -222,18 +315,30 @@ def _run_job(job, req, audio_path, chunks, timing):
             wm_pos = req.watermark_pos if req.watermark_pos in ("top-left", "top-right", "bottom-left", "bottom-right", "center-top") else "top-right"
             if not req.stage_fx:
                 lighting, audience_type = "none", "none"
+            layout = req.layout if req.layout in ("stage", "cutaway") else "stage"
+            quality = "draft" if req.quality == "draft" else "hd"
+            fps = 60 if req.fps == 60 else (24 if req.fps == 24 else 30)
+            subtitle_style = "cinema" if req.subtitle_style == "cinema" else "reel"
             render_video(audio_path, chunks, timing, req.character, out, tail=max(0.0, min(5.0, req.tail)),
                          end_text=req.end_text, sign_text=req.sign, spoiler_text=req.spoiler,
                          preview_seconds=(12 if req.preview else None),
                          workers=max(1, min(8, req.workers or _default_workers())),
                          stage_fx=req.stage_fx, auto_laugh=req.auto_laugh,
                          laugh_volume=max(0.0, min(1.0, req.laugh_volume)), aspect=aspect,
+                         quality=quality, fps=fps, cinema_cam=req.cinema_cam,
+                         face_each_other=req.face_each_other,
+                         scene=req.scene, bgm=req.bgm,
+                         bgm_volume=max(0.0, min(1.0, req.bgm_volume)),
+                         sfx_volume=max(0.0, min(1.0, req.sfx_volume)),
+                         subtitle_style=subtitle_style,
                          bg_style=bg_style, lighting=lighting, audience_type=audience_type,
                          audience_pos=audience_pos, watermark_on=req.watermark_on,
                          watermark_name=req.watermark_name[:40], watermark_handle=req.watermark_handle[:40],
                          watermark_pos=wm_pos, watermark_opacity=max(0.2, min(1.0, req.watermark_opacity)),
+                         cast=cast_spec, layout=layout,
                          progress=lambda f, m="": job.update(progress=float(f), message=m))
-            meta = {"character": Character(req.character).name, "preview": req.preview, "title": job["title"]}
+            char_label = " & ".join(Character(c["char"]).name for c in cast_spec) if cast_spec else Character(req.character).name
+            meta = {"character": char_label, "preview": req.preview, "title": job["title"]}
             with open(os.path.splitext(out)[0] + ".json", "w", encoding="utf-8") as f:
                 json.dump(meta, f, ensure_ascii=False)
             job.update(status="done", progress=1.0, message="Done", seconds=round(time.time() - started))
@@ -245,7 +350,8 @@ def _run_job(job, req, audio_path, chunks, timing):
 def do_render(req: RenderRequest):
     _character(req.character)
     audio_path = _audio_path(req.audio_id)
-    chunks, timing = _rows_to_inputs(req.rows, req.character, req.offset)
+    chunks, timing = _rows_to_inputs(req.rows, req.character, req.offset, req.cast)
+    cast_spec = [{"char": cid} for cid in dict.fromkeys(req.cast)] if req.cast else None
     stem = os.path.splitext(os.path.basename(req.audio_name))[0]
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", stem)[:40].strip("._") or "video"
     job_id = uuid.uuid4().hex
@@ -253,7 +359,7 @@ def do_render(req: RenderRequest):
     job = {"id": job_id, "status": "queued", "progress": 0.0, "message": "Waiting for the current render",
            "file": file, "title": stem or "video", "preview": req.preview, "created": time.time()}
     JOBS[job_id] = job
-    threading.Thread(target=_run_job, args=(job, req, audio_path, chunks, timing), daemon=True).start()
+    threading.Thread(target=_run_job, args=(job, req, audio_path, chunks, timing, cast_spec), daemon=True).start()
     return job
 
 
@@ -268,6 +374,110 @@ def job_status(job_id: str):
     if job_id not in JOBS:
         raise HTTPException(404, "That render is not known. The app may have restarted.")
     return JOBS[job_id]
+
+
+# ------------------------------------------------------------------ multi-scene movies
+class MovieSceneModel(BaseModel):
+    name: str = ""
+    location: str = "living_room"
+    transition: str = "crossfade"
+    bgm: str = "none"
+    bgm_volume: float = 0.22
+    sfx_volume: float = 0.45
+    layout: str = "stage"
+    script: str = ""
+
+
+class MovieProjectModel(BaseModel):
+    id: str = ""
+    title: str = "My Comedy Episode"
+    cast: list[CastMember]
+    scenes: list[MovieSceneModel]
+    aspect: str = "16:9"
+    quality: str = "hd"
+    fps: int = 60
+    subtitle_style: str = "cinema"
+    cinema_cam: bool = True
+    face_each_other: bool = True
+    max_chars: int = 52
+    workers: int | None = None
+    draft: bool = False
+    sign: str = "ROAST NIGHT"
+    end_text: str = ""
+    watermark_on: bool = True
+    watermark_name: str = "Mic Down"
+    watermark_handle: str = "@micd.own"
+    watermark_pos: str = "top-right"
+    watermark_opacity: float = 0.78
+
+
+@app.get("/api/movie/projects")
+def movie_projects():
+    return {"projects": MV.list_projects()}
+
+
+@app.get("/api/movie/projects/{pid}")
+def get_movie_project(pid: str):
+    try:
+        return MV.load_project(pid)
+    except FileNotFoundError as e:
+        raise HTTPException(404, str(e))
+
+
+@app.post("/api/movie/projects")
+def save_movie_project(proj: MovieProjectModel):
+    return MV.save_project(proj.model_dump())
+
+
+def _run_movie_job(job, proj_dict, draft, workers):
+    with RENDER_LOCK:
+        job.update(status="running", message="Preparing movie scenes")
+        started = time.time()
+        out = os.path.join(OUT_DIR, job["file"])
+        try:
+            with SPEAK_LOCK:
+                MV.render_movie(
+                    proj_dict,
+                    out,
+                    draft=draft,
+                    workers=workers,
+                    progress=lambda f, m="": job.update(progress=float(f), message=m),
+                )
+            char_label = " & ".join(Character(c["char"]).name for c in proj_dict["cast"])
+            meta = {"character": char_label, "preview": draft, "title": job["title"]}
+            with open(os.path.splitext(out)[0] + ".json", "w", encoding="utf-8") as f:
+                json.dump(meta, f, ensure_ascii=False)
+            job.update(status="done", progress=1.0, message="Done", seconds=round(time.time() - started))
+        except Exception as e:
+            job.update(status="error", message=str(e))
+
+
+@app.post("/api/movie/render")
+def render_movie_api(proj: MovieProjectModel):
+    if len(proj.cast) < 2 or len(proj.cast) > 4:
+        raise HTTPException(400, "Pick between 2 and 4 characters for your movie.")
+    for c in proj.cast:
+        _character(c.char)
+    if not any((s.script or "").strip() for s in proj.scenes):
+        raise HTTPException(400, "Add dialogue text to at least one scene.")
+    proj_dict = MV.save_project(proj.model_dump())
+    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", proj.title)[:40].strip("._") or "movie"
+    job_id = uuid.uuid4().hex
+    file = f"{stem}{'_draft' if proj.draft else ''}_{time.strftime('%Y%m%d-%H%M%S')}_{job_id[:4]}.mp4"
+    job = {
+        "id": job_id,
+        "status": "queued",
+        "progress": 0.0,
+        "message": "Waiting for the current render",
+        "file": file,
+        "title": proj.title or "movie",
+        "preview": proj.draft,
+        "created": time.time(),
+    }
+    JOBS[job_id] = job
+    workers = max(1, min(8, proj.workers or _default_workers()))
+    threading.Thread(target=_run_movie_job, args=(job, proj_dict, proj.draft, workers), daemon=True).start()
+    return job
 
 
 # ------------------------------------------------------------------ library

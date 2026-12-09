@@ -60,12 +60,14 @@ const current = () => state.characters.find((c) => c.id === state.character);
 
 /* ---------------------------------------------------------------- navigation */
 function route() {
-  const tab = ["#stage", "#library", "#characters"].includes(location.hash) ? location.hash.slice(1) : "create";
-  ["create", "stage", "library", "characters"].forEach((v) => { $("view-" + v).hidden = tab !== v; });
+  const tab = ["#conversation", "#movie", "#stage", "#library", "#characters"].includes(location.hash) ? location.hash.slice(1) : "create";
+  ["create", "conversation", "movie", "stage", "library", "characters"].forEach((v) => { $("view-" + v).hidden = tab !== v; });
   document.querySelectorAll("[data-tab]").forEach((a) => {
     if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
   if (tab !== "create") { $("player").pause(); $("stageVideo").pause(); }
+  if (tab !== "conversation") { $("convPlayer").pause(); $("convVideo").pause(); }
+  if (tab !== "movie") { const mv = $("mvVideo"); if (mv) mv.pause(); }
   if (tab === "library") loadVideos();
   document.dispatchEvent(new CustomEvent("tab", { detail: tab }));
   window.scrollTo(0, 0);
@@ -537,6 +539,7 @@ function syncOutputs() {
   $("offsetOut").textContent = (off > 0 ? "+" : "") + off.toFixed(2) + "s";
   $("spoilerField").hidden = !$("spoilerOn").checked;
   $("whisperOpts").hidden = source() === "voice" || document.querySelector('input[name="mode"]:checked').value !== "whisper";
+  document.dispatchEvent(new CustomEvent("stage-sync"));
 }
 
 /* ---------------------------------------------------------------- start */
@@ -595,6 +598,7 @@ async function init() {
     if (state.characters.length) selectCharacter(state.characters[0].id);
     else say("analyzeMsg", "No characters found in the characters folder.");
     syncOutputs();
+    document.dispatchEvent(new CustomEvent("config-ready"));
     loadVideos();
     const { job } = await api("/api/jobs/active");
     if (job) follow(job);

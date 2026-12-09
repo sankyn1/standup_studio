@@ -8,6 +8,8 @@ from .config import W, H, FPS
 from .character import Character
 from . import audio as A
 from . import captions as C
+from . import rig as RIG
+from . import scenes as SC
 from . import sfx
 
 SEG_FRAMES = 90
@@ -21,28 +23,46 @@ def rot_about(cx, cy, deg, tx=0.0, ty=0.0, sc=1.0):
     return np.array([[c, -s, cx - c * cx + s * cy + tx], [s, c, cy - s * cx - c * cy + ty], [0, 0, 1]], np.float64)
 
 
+def _clamp(v, lo, hi):
+    return max(lo, min(hi, v))
+
+
+def _smoothstep(u):
+    u = _clamp(u, 0.0, 1.0)
+    return u * u * (3.0 - 2.0 * u)
+
+
 class Renderer:
     def __init__(self, spec):
         cv2.setNumThreads(1)
         self.spec = spec
         self.W = int(spec.get("width", W))
         self.H = int(spec.get("height", H))
-        ch = Character(spec["char"])
-        self.cfg = ch.cfg
-        self.S, self.y_off, self.RGB, self.ALP = ch.load_layers(self.W, self.H)
-        self.x_off = getattr(ch, "x_off", 0)
-        S, x_off, y_off = self.S, self.x_off, self.y_off
-        hm_cfg = self.cfg["head_mask"]
-        hm = np.zeros((self.cfg["size"][1], self.cfg["size"][0]), np.float32)
-        hm[:hm_cfg["y_max"], hm_cfg["x_min"]:hm_cfg["x_max"]] = 1
-        hm = cv2.GaussianBlur(hm, (0, 0), 14)
-        full_w = int(round(self.cfg["size"][0] * S))
-        full_h = int(round(self.cfg["size"][1] * S))
-        self.HM = Character.place_on_canvas(
-            cv2.resize(hm, (full_w, full_h), interpolation=cv2.INTER_LINEAR),
-            self.W, self.H, x_off, y_off,
-        )[..., None]
-        self.head_pivot = (self.cfg["head_pivot"][0] * S + x_off, self.cfg["head_pivot"][1] * S - y_off)
+        self.fps = max(12, min(60, int(spec.get("fps", FPS))))
+        self.res_scale = self.W / (1920.0 if self.W > self.H else 1080.0)
+        self.dur, self.total = spec["dur"], spec["total"]
+        self.cast_spec = spec.get("cast")
+        self.layout = spec.get("layout", "stage")
+        self.speakers = spec.get("speakers")
+        self.reactions = spec.get("reactions")
+        self.cams = spec.get("cams")
+        self.motions = spec.get("motions")
+        self.gestures = spec.get("gestures")
+        self.cinema_cam = bool(spec.get("cinema_cam", False))
+        self.face_each_other = bool(spec.get("face_each_other", False))
+        if self.cast_spec:
+            self._init_cast()
+        else:
+            ch = Character(spec["char"])
+            self.cfg = ch.cfg
+            self.src_w = ch.src_w
+            self.flip_x = False
+            self.S, self.y_off, self.RGB, self.ALP = ch.load_layers(self.W, self.H)
+            self.x_off = getattr(ch, "x_off", 0)
+            self.HM = self._build_hm(ch, self.S, self.x_off, self.y_off)
+            self.head_pivot = (self.cfg["head_pivot"][0] * self.S + self.x_off,
+                               self.cfg["head_pivot"][1] * self.S - self.y_off)
+            self.rig = RIG.PuppetRig(ch, self.S, self.W, self.H, self.x_off, self.y_off, flip_x=False) if ch.cfg.get("rig") else None
         self.stage_fx = bool(spec.get("stage_fx", True))
         self.bg_style = spec.get("bg_style", "brick")
         self.lighting = spec.get("lighting", "club" if self.stage_fx else "none")
@@ -51,33 +71,171 @@ class Renderer:
         self.laugh_windows = spec.get("laugh_windows") or []
         self._build_background()
         self._build_stage_fx()
+        self._init_scenes()
         d = np.load(spec["env_path"])
         self.env, self.hopen, self.envs = d["env"], d["hopen"], d["envs"]
         cd = spec["caps_dir"]
-        self.caps = [np.array(Image.open(os.path.join(cd, f"c{i}.png")).convert("RGBA")) for i in range(spec["n_chunks"])]
-        self.endc = self._opt(cd, "end")
+        self.caps = [self._scale_overlay(np.array(Image.open(os.path.join(cd, f"c{i}.png")).convert("RGBA")))
+                     for i in range(spec["n_chunks"])]
+        self.endc = self._scale_overlay(self._opt(cd, "end"))
         self.sign = self._opt(cd, "sign")
         if self.sign is not None:
-            sc = 0.62 if self.H >= self.W else 0.44
-            self.sign = cv2.resize(self.sign, (int(1080 * sc), int(400 * sc)), interpolation=cv2.INTER_AREA)
-        self.spoil = self._opt(cd, "spoiler")
+            sc = (0.62 if self.H >= self.W else 0.44) * self.res_scale
+            self.sign = cv2.resize(self.sign, (max(1, int(1080 * sc)), max(1, int(400 * sc))), interpolation=cv2.INTER_AREA)
+        self.spoil = self._scale_overlay(self._opt(cd, "spoiler"))
         self.wm = self._opt(cd, "watermark")
         if self.wm is not None:
-            sc_w = 0.78 if self.H >= self.W else 0.88
-            self.wm = cv2.resize(self.wm, (int(self.wm.shape[1] * sc_w), int(self.wm.shape[0] * sc_w)), interpolation=cv2.INTER_AREA)
+            sc_w = (0.78 if self.H >= self.W else 0.88) * self.res_scale
+            self.wm = cv2.resize(self.wm, (max(1, int(self.wm.shape[1] * sc_w)), max(1, int(self.wm.shape[0] * sc_w))), interpolation=cv2.INTER_AREA)
         self.wm_pos = spec.get("watermark_pos", "top-right")
         self.wm_op = float(spec.get("watermark_opacity", 0.78))
         self.times = spec["timing"]
         self.exprs = spec["exprs"]
-        self.dur, self.total = spec["dur"], spec["total"]
         rs = np.random.RandomState(9)
         self.blinks, tt = [], 1.5
         while tt < self.total:
             self.blinks.append(tt)
             tt += 2.2 + rs.rand() * 3.0
-        self.cuts = [self.times[0][0]] + [self.times[i][0] for i in range(1, len(self.times)) if self.exprs[i] != self.exprs[i - 1]]
+        self.cuts = [self.times[0][0]] + [
+            self.times[i][0] for i in range(1, len(self.times))
+            if self.exprs[i] != self.exprs[i - 1]
+            or (self.speakers and self.speakers[i] != self.speakers[i - 1])
+        ]
         g0 = int(self.H * 0.854)
         self.grad = (1 - 0.62 * np.clip((np.arange(self.H) - g0) / max(1.0, self.H - g0), 0, 1) ** 1.3).astype(np.float32)[:, None, None]
+
+    def _scale_overlay(self, im):
+        if im is None or abs(self.res_scale - 1.0) < 0.02:
+            return im
+        nw = max(1, int(round(im.shape[1] * self.res_scale)))
+        nh = max(1, int(round(im.shape[0] * self.res_scale)))
+        return cv2.resize(im, (nw, nh), interpolation=cv2.INTER_AREA)
+
+    def _init_scenes(self):
+        default_sc = self.spec.get("scene") or "stage"
+        raw = self.spec.get("scenes") or []
+        sticky = []
+        cur = default_sc
+        for i in range(max(1, len(self.spec.get("timing", [])))):
+            cand = raw[i] if i < len(raw) and raw[i] else None
+            if cand:
+                cur = cand
+            sticky.append(cur)
+        self.scenes_list = sticky
+        self.transitions = self.spec.get("transitions") or []
+        self._scene_layers = {}
+        for sc_name in set(sticky):
+            if sc_name != "stage":
+                self._scene_layers[sc_name] = SC.build_scene(sc_name, self.W, self.H)
+
+    def _scene_bg(self, sc_name, t, e, crowd, flick):
+        if sc_name == "stage":
+            f = self.base + self.light * flick
+            if self.lighting in ("club", "neon"):
+                f = f + self._moving_lights(t, e, crowd)
+                self._draw_motes(f, t)
+            elif self.lighting == "warm":
+                f = f + self._moving_lights(t, e, crowd) * 0.55
+                self._draw_motes(f, t)
+            return f, None, None
+        base, light, mid, fg = self._scene_layers[sc_name]
+        return base + light * flick, mid, fg
+
+    def _draw_bgra_layer(self, dst, layer):
+        if layer is None:
+            return dst
+        al = layer[..., 3:4]
+        return dst * (1.0 - al) + layer[..., :3]
+
+    def _build_hm(self, ch, S, x_off, y_off, flip_x=False):
+        hm_cfg = ch.cfg["head_mask"]
+        hm = np.zeros((ch.cfg["size"][1], ch.cfg["size"][0]), np.float32)
+        hm[:hm_cfg["y_max"], hm_cfg["x_min"]:hm_cfg["x_max"]] = 1
+        if flip_x:
+            hm = hm[:, ::-1]
+        hm = cv2.GaussianBlur(hm, (0, 0), 14)
+        full_w = int(round(ch.cfg["size"][0] * S))
+        full_h = int(round(ch.cfg["size"][1] * S))
+        return Character.place_on_canvas(
+            cv2.resize(hm, (full_w, full_h), interpolation=cv2.INTER_LINEAR),
+            self.W, self.H, x_off, y_off,
+        )[..., None]
+
+    def _stage_slots(self, n):
+        rw, rh = self.W, self.H
+        if rw > rh:
+            s = rh / 1080.0
+            if n == 2:
+                return [(0.31 * rw, rh, 890 * s, False), (0.69 * rw, rh, 890 * s, False)]
+            if n == 3:
+                return [(0.21 * rw, rh, 830 * s, False), (0.50 * rw, rh, 850 * s, False), (0.79 * rw, rh, 830 * s, False)]
+            return [(0.15 * rw, rh, 770 * s, False), (0.38 * rw, rh, 790 * s, False), (0.62 * rw, rh, 790 * s, False), (0.85 * rw, rh, 770 * s, False)]
+        s = rh / 1920.0
+        if n == 2:
+            return [(0.28 * rw, rh, 1240 * s, False), (0.72 * rw, rh, 1240 * s, False)]
+        if n == 3:
+            return [(0.25 * rw, 1180 * s, 880 * s, True), (0.75 * rw, 1180 * s, 880 * s, True), (0.50 * rw, rh, 1120 * s, False)]
+        return [(0.25 * rw, 1080 * s, 820 * s, True), (0.75 * rw, 1080 * s, 820 * s, True), (0.27 * rw, rh, 1040 * s, False), (0.73 * rw, rh, 1040 * s, False)]
+
+    def _init_cast(self):
+        from types import SimpleNamespace
+        self.actors = {}
+        self.actor_order = []
+        slots = self._stage_slots(len(self.cast_spec))
+        fade_px = max(20, int(round(80 * self.res_scale)))
+        for idx, c in enumerate(self.cast_spec):
+            cid = c["char"] if isinstance(c, dict) else c
+            ch = Character(cid)
+            facing = c.get("facing") if isinstance(c, dict) else None
+            if self.layout == "cutaway":
+                S, y_off, rgb, alp = ch.load_layers(self.W, self.H)
+                x_off = getattr(ch, "x_off", 0)
+                cx, bottom_y, back_tier = self.W * 0.5, self.H, False
+                flip_x = facing == "left"
+                if flip_x:
+                    rgb = {k: v[:, ::-1] for k, v in rgb.items()}
+                    alp = {k: v[:, ::-1] for k, v in alp.items()}
+            else:
+                cx, bottom_y, target_h, back_tier = slots[idx]
+                flip_x = (facing == "left") if facing else (self.face_each_other and cx > self.W * 0.54)
+                vis_h = ch.src_h - (180 if ch.src_h > ch.src_w else 60)
+                S = target_h / max(1, vis_h)
+                full_w, full_h = int(round(ch.src_w * S)), int(round(ch.src_h * S))
+                x_off = int(round(cx - full_w * 0.5))
+                y_off = int(round(full_h - bottom_y))
+                rgb, alp = {}, {}
+                for n, e in ch.expressions.items():
+                    im = np.array(Image.open(os.path.join(ch.dir, e["file"])).convert("RGBA"))
+                    if flip_x:
+                        im = im[:, ::-1]
+                    c_im = Character.place_on_canvas(cv2.resize(im[..., :3], (full_w, full_h), interpolation=cv2.INTER_LANCZOS4),
+                                                     self.W, self.H, x_off, y_off)
+                    a_im = Character.place_on_canvas(cv2.resize(im[..., 3], (full_w, full_h), interpolation=cv2.INTER_LINEAR),
+                                                     self.W, self.H, x_off, y_off).astype(np.float32) / 255.0
+                    if back_tier:
+                        bi = int(bottom_y)
+                        y_fade0 = max(0, bi - fade_px)
+                        if bi > y_fade0:
+                            ramp = np.linspace(1.0, 0.0, bi - y_fade0, dtype=np.float32)[:, None]
+                            a_im[y_fade0:bi] *= ramp
+                        a_im[bi:] = 0.0
+                    rgb[n], alp[n] = c_im, a_im
+            hm = self._build_hm(ch, S, x_off, y_off, flip_x=flip_x)
+            hp_x = (ch.src_w - 1 - ch.cfg["head_pivot"][0]) if flip_x else ch.cfg["head_pivot"][0]
+            hp = (hp_x * S + x_off, ch.cfg["head_pivot"][1] * S - y_off)
+            rig_obj = RIG.PuppetRig(ch, S, self.W, self.H, x_off, y_off, flip_x=flip_x) if ch.cfg.get("rig") else None
+            rs = np.random.RandomState(17 + idx * 31)
+            blinks, tt = [], 0.9 + idx * 0.6
+            while tt < self.total:
+                blinks.append(tt)
+                tt += 2.2 + rs.rand() * 3.0
+            actor = SimpleNamespace(
+                cid=cid, cfg=ch.cfg, src_w=ch.src_w, flip_x=flip_x, S=S, x_off=x_off, y_off=y_off,
+                RGB=rgb, ALP=alp, HM=hm, head_pivot=hp, rig=rig_obj, cx=float(cx), bottom_y=float(bottom_y),
+                back_tier=back_tier, blinks=blinks, phase=idx * 1.7,
+            )
+            self.actors[cid] = actor
+            self.actor_order.append(cid)
 
     @staticmethod
     def _opt(cd, name):
@@ -156,36 +314,42 @@ class Renderer:
             for i in range(24 if rw > rh else 18)
         ]
 
-        low_shift = 42 if self.audience_pos == "low" else 0
+        s = self.res_scale
+        low_shift = int(round((42 if self.audience_pos == "low" else 0) * s))
         if rw > rh:
             seats = [
-                (80,   965 + low_shift, 0.85, 0.2, 2),
-                (210,  980 + low_shift, 0.80, 1.4, 2),
-                (340,  995 + low_shift, 0.76, 2.7, 1),
-                (475, 1015 + low_shift, 0.72, 0.8, 1),
-                (635, 1035 + low_shift, 0.68, 3.3, 0),
-                (1285, 1035 + low_shift, 0.68, 4.1, 0),
-                (1445, 1015 + low_shift, 0.72, 1.9, 1),
-                (1580, 995 + low_shift, 0.76, 4.6, 1),
-                (1710, 980 + low_shift, 0.80, 2.3, 2),
-                (1840, 965 + low_shift, 0.85, 5.4, 2),
+                (int(round(80 * s)),   int(round(965 * s)) + low_shift, 0.85 * s, 0.2, 2),
+                (int(round(210 * s)),  int(round(980 * s)) + low_shift, 0.80 * s, 1.4, 2),
+                (int(round(340 * s)),  int(round(995 * s)) + low_shift, 0.76 * s, 2.7, 1),
+                (int(round(475 * s)),  int(round(1015 * s)) + low_shift, 0.72 * s, 0.8, 1),
+                (int(round(635 * s)),  int(round(1035 * s)) + low_shift, 0.68 * s, 3.3, 0),
+                (int(round(1285 * s)), int(round(1035 * s)) + low_shift, 0.68 * s, 4.1, 0),
+                (int(round(1445 * s)), int(round(1015 * s)) + low_shift, 0.72 * s, 1.9, 1),
+                (int(round(1580 * s)), int(round(995 * s)) + low_shift, 0.76 * s, 4.6, 1),
+                (int(round(1710 * s)), int(round(980 * s)) + low_shift, 0.80 * s, 2.3, 2),
+                (int(round(1840 * s)), int(round(965 * s)) + low_shift, 0.85 * s, 5.4, 2),
             ]
             if self.audience_pos == "sides":
-                seats = [s for s in seats if s[0] < 500 or s[0] > 1420]
+                seats = [st for st in seats if st[0] < 500 * s or st[0] > 1420 * s]
         else:
             seats = [
-                (72,  1765 + low_shift, 1.05, 0.2, 2),
-                (182, 1790 + low_shift, 0.96, 1.5, 1),
-                (292, 1825 + low_shift, 0.90, 2.7, 1),
-                (430, 1855 + low_shift, 0.84, 0.9, 0),
-                (650, 1855 + low_shift, 0.84, 3.6, 0),
-                (788, 1825 + low_shift, 0.90, 4.4, 1),
-                (898, 1790 + low_shift, 0.96, 2.1, 1),
-                (1008, 1765 + low_shift, 1.05, 5.2, 2),
+                (int(round(72 * s)),   int(round(1765 * s)) + low_shift, 1.05 * s, 0.2, 2),
+                (int(round(182 * s)),  int(round(1790 * s)) + low_shift, 0.96 * s, 1.5, 1),
+                (int(round(292 * s)),  int(round(1825 * s)) + low_shift, 0.90 * s, 2.7, 1),
+                (int(round(430 * s)),  int(round(1855 * s)) + low_shift, 0.84 * s, 0.9, 0),
+                (int(round(650 * s)),  int(round(1855 * s)) + low_shift, 0.84 * s, 3.6, 0),
+                (int(round(788 * s)),  int(round(1825 * s)) + low_shift, 0.90 * s, 4.4, 1),
+                (int(round(898 * s)),  int(round(1790 * s)) + low_shift, 0.96 * s, 2.1, 1),
+                (int(round(1008 * s)), int(round(1765 * s)) + low_shift, 1.05 * s, 5.2, 2),
             ]
             if self.audience_pos == "sides":
-                seats = [s for s in seats if s[0] < 320 or s[0] > 760]
+                seats = [st for st in seats if st[0] < 320 * s or st[0] > 760 * s]
         self._crowd = seats
+        base_cans = (140, 400, 640, 1280, 1520, 1780) if rw > rh else (120, 270, 810, 960)
+        self._can_xs = tuple(int(round(cx * s)) for cx in base_cans)
+        if abs(s - 1.0) >= 0.02:
+            th = max(24, int(round(72 * s)))
+            self._truss = cv2.resize(truss, (rw, th), interpolation=cv2.INTER_AREA)
 
     def _crowd_energy(self, t):
         energy = 0.0
@@ -215,19 +379,20 @@ class Renderer:
             c2 = np.array([75.0, 178.0, 255.0], np.float32)
             c3 = np.array([235.0, 165.0, 65.0], np.float32)
 
+        s = self.res_scale
         if self.W > self.H:
             specs = [
-                (140.0, 26.0, 0.56 + 0.28 * math.sin(t * 0.72), 0.25, c1),
-                (1780.0, 26.0, -0.56 + 0.28 * math.sin(t * 0.61 + 1.8), 0.25, c2),
-                (400.0, 26.0, 0.36 + 0.22 * math.sin(t * 0.95 + 0.9), 0.19, c3),
-                (1520.0, 26.0, -0.36 + 0.22 * math.sin(t * 0.85 + 3.1), 0.19, c1),
+                (140.0 * s, 26.0 * s, 0.56 + 0.28 * math.sin(t * 0.72), 0.25, c1),
+                (1780.0 * s, 26.0 * s, -0.56 + 0.28 * math.sin(t * 0.61 + 1.8), 0.25, c2),
+                (400.0 * s, 26.0 * s, 0.36 + 0.22 * math.sin(t * 0.95 + 0.9), 0.19, c3),
+                (1520.0 * s, 26.0 * s, -0.36 + 0.22 * math.sin(t * 0.85 + 3.1), 0.19, c1),
             ]
         else:
             specs = [
-                (120.0, 26.0, 0.42 + 0.28 * math.sin(t * 0.72), 0.24, c1),
-                (960.0, 26.0, -0.42 + 0.28 * math.sin(t * 0.61 + 1.8), 0.24, c2),
-                (270.0, 26.0, 0.22 + 0.20 * math.sin(t * 0.95 + 0.9), 0.17, c3),
-                (810.0, 26.0, -0.22 + 0.20 * math.sin(t * 0.85 + 3.1), 0.17, c1),
+                (120.0 * s, 26.0 * s, 0.42 + 0.28 * math.sin(t * 0.72), 0.24, c1),
+                (960.0 * s, 26.0 * s, -0.42 + 0.28 * math.sin(t * 0.61 + 1.8), 0.24, c2),
+                (270.0 * s, 26.0 * s, 0.22 + 0.20 * math.sin(t * 0.95 + 0.9), 0.17, c3),
+                (810.0 * s, 26.0 * s, -0.22 + 0.20 * math.sin(t * 0.85 + 3.1), 0.17, c1),
             ]
         qh, qw = self._qxx.shape
         acc = np.zeros((qh, qw, 3), np.float32)
@@ -256,7 +421,7 @@ class Renderer:
     def _draw_audience(self, frame, t, e, crowd):
         """Draw dark foreground comedy-club audience silhouettes with cheering/raised hands."""
         rw, rh = self.W, self.H
-        y_base = rh - (320 if rw > rh else 400)
+        y_base = rh - int(round((320 if rw > rh else 400) * self.res_scale))
         layer = np.zeros((rh - y_base, rw, 3), np.uint8)
         mask = np.zeros((rh - y_base, rw), np.uint8)
         rim = np.zeros((rh - y_base, rw), np.uint8)
@@ -305,13 +470,17 @@ class Renderer:
         frame[y_base:rh] = roi * (1.0 - al) + layer.astype(np.float32) * al
 
     # ---- helpers
-    def blink(self, t):
+    @staticmethod
+    def _blink_at(t, blinks):
         m = 0.0
-        for b0 in self.blinks:
+        for b0 in blinks:
             d = t - b0
             if -0.06 < d < 0.13:
                 m = max(m, 1 - abs(d - 0.035) / 0.095)
         return float(np.clip(m, 0, 1))
+
+    def blink(self, t):
+        return self._blink_at(t, self.blinks)
 
     def chunk_at(self, t):
         for i, (s, e) in enumerate(self.times):
@@ -329,13 +498,17 @@ class Renderer:
         dst[y0:y1, x0:x1] = dst[y0:y1, x0:x1] * (1 - al) + s[..., 2::-1] * al
 
     # ---- face
-    def draw_face(self, rgb, name, h, bk):
-        S, x_off, y_off = self.S, getattr(self, "x_off", 0), self.y_off
-        e = self.cfg["expressions"][name]
+    def draw_face(self, rgb, name, h, bk, actor=None, dh=0.0):
+        a = actor or self
+        S, x_off, y_off = a.S, getattr(a, "x_off", 0), a.y_off
+        flip_x = getattr(a, "flip_x", False)
+        src_w = getattr(a, "src_w", a.cfg["size"][0])
+        e = a.cfg["expressions"][name]
         if bk > 0.05 and h < 0.5 and e.get("blink", True) and len(e["eyes"]) == 2:
             sk = tuple(int(v) for v in e["skin"])
             for (ex, ey, ew, eh) in e["eyes"]:
-                cx, cy = int((ex + ew / 2) * S + x_off), int((ey + eh / 2) * S - y_off)
+                ex_m = (src_w - ex - ew) if flip_x else ex
+                cx, cy = int((ex_m + ew / 2) * S + x_off), int((ey + eh / 2) * S - y_off)
                 ax, ay = int((ew / 2 + 9) * S), int((eh / 2 + 9) * S)
                 if bk > 0.6:
                     cv2.ellipse(rgb, (cx, cy), (ax, ay), 0, 0, 360, sk, -1, cv2.LINE_AA)
@@ -345,60 +518,176 @@ class Renderer:
                     cv2.ellipse(rgb, (cx, cy - int(eh * S * 0.2)), (ax, int(ay * 0.62)), 0, 0, 360, sk, -1, cv2.LINE_AA)
         m = e["mouth"]
         xl, xr, cy_src = m["xl"], m["xr"], np.array(m["cy"])
+        if flip_x:
+            xl = src_w - m["xl"] - len(cy_src)
+            xr = src_w - m["xl"]
+            cy_src = cy_src[::-1]
         xs = np.arange(xl, xl + len(cy_src)) * S + x_off
         ys = cy_src * S - y_off
         n = len(xs)
         u = np.linspace(0, 1, n)
-        prof = np.sin(np.pi * u) ** 0.75
-        th = max(4, int(self.cfg.get("mouth_line_px", 4.4) * S))
+        th = max(3, int(a.cfg.get("mouth_line_px", 4.4) * S))
         ink = (34, 22, 20)
         top = np.stack([xs, ys], 1)
         if h < 0.07:
             cv2.polylines(rgb, [top.astype(np.int32)], False, ink, th, cv2.LINE_AA)
             return
-        hp = h * self.cfg.get("mouth_open_max", 27) * S
+        # 4-shape articulation: narrow rounded "O" vs wide open "A/E" vs soft "smile"
+        is_oh = (0.14 <= h < 0.42) and (dh < 0.05)
+        if is_oh:
+            cx_m = xs.mean()
+            xs = cx_m + (xs - cx_m) * 0.62
+            top = np.stack([xs, ys], 1)
+            prof = np.sin(np.pi * u) ** 1.15
+            hp = h * a.cfg.get("mouth_open_max", 27) * S * 1.05
+        else:
+            prof = np.sin(np.pi * u) ** 0.75
+            hp = h * a.cfg.get("mouth_open_max", 27) * S * (0.78 if h < 0.14 else 1.0)
         low = ys + hp * prof
-        x0, x1 = int(xs.min()) - 24, int(xs.max()) + 24
-        y0, y1 = int(ys.min()) - 26, int(low.max()) + 26
+        x0, x1 = max(0, int(xs.min()) - 24), min(rgb.shape[1], int(xs.max()) + 24)
+        y0, y1 = max(0, int(ys.min()) - 26), min(rgb.shape[0], int(low.max()) + 26)
         patch = rgb[y0:y1, x0:x1].astype(np.float32)
         off = np.array([x0, y0])
         poly = np.concatenate([top, np.stack([xs[::-1], low[::-1]], 1)]) - off
         mk = np.zeros(patch.shape[:2], np.uint8)
         cv2.fillPoly(mk, [poly.astype(np.int32)], 255, cv2.LINE_AA)
-        a = (mk.astype(np.float32) / 255.0)[..., None]
-        patch = patch * (1 - a) + np.array([72, 18, 28], np.float32) * a
-        if hp > 14 * S:   # tongue
+        al_m = (mk.astype(np.float32) / 255.0)[..., None]
+        patch = patch * (1 - al_m) + np.array([72, 18, 28], np.float32) * al_m
+        if hp > 14 * S and not is_oh:   # tongue
             tm = np.zeros(mk.shape, np.uint8)
             cv2.ellipse(tm, (int(xs.mean() - x0), int(low[n // 2] - 0.30 * hp - y0)),
                         (int((xr - xl) * S * 0.24), int(hp * 0.26)), 0, 0, 360, 255, -1, cv2.LINE_AA)
-            ta = (tm.astype(np.float32) / 255.0)[..., None] * a
+            ta = (tm.astype(np.float32) / 255.0)[..., None] * al_m
             patch = patch * (1 - ta) + np.array([222, 96, 108], np.float32) * ta
-        if hp > 9 * S:    # teeth
+        if hp > 9 * S and not is_oh:    # teeth
             tth = min(0.34 * hp, 12 * S)
             i0, i1 = int(n * 0.07), int(n * 0.93)
             tp = np.concatenate([np.stack([xs[i0:i1], ys[i0:i1]], 1),
                                  np.stack([xs[i0:i1][::-1], (ys[i0:i1] + tth * prof[i0:i1] ** 0.6)[::-1]], 1)]) - off
             tm = np.zeros(mk.shape, np.uint8)
             cv2.fillPoly(tm, [tp.astype(np.int32)], 255, cv2.LINE_AA)
-            ta = (tm.astype(np.float32) / 255.0)[..., None] * a
+            ta = (tm.astype(np.float32) / 255.0)[..., None] * al_m
             patch = patch * (1 - ta) + np.array([250, 248, 244], np.float32) * ta
         patch = np.clip(patch, 0, 255).astype(np.uint8).copy()
         cv2.polylines(patch, [(top - off).astype(np.int32)], False, ink, th, cv2.LINE_AA)
         cv2.polylines(patch, [(np.stack([xs, low], 1) - off).astype(np.int32)], False, ink, th, cv2.LINE_AA)
         rgb[y0:y1, x0:x1] = patch
 
-    def make_chara(self, name, h, bk):
-        rgb = self.RGB[name].copy()
-        self.draw_face(rgb, name, h, bk)
-        al = self.ALP[name]
+    def make_chara(self, name, h, bk, actor=None, dh=0.0):
+        a = actor or self
+        rgb = a.RGB[name].copy()
+        self.draw_face(rgb, name, h, bk, actor=a, dh=dh)
+        al = a.ALP[name]
         return np.dstack([rgb.astype(np.float32)[..., ::-1] * al[..., None], al])   # premultiplied BGR + alpha
+
+    def _actor_motion(self, cid, t):
+        """Return (visible, walk_dx, walk_dy) for actor `cid` at time `t`."""
+        if not self.motions or not self.speakers:
+            return True, 0.0, 0.0
+        # Find chunks belonging to this actor that carry an enter/exit directive
+        evts = []
+        for k, mot in enumerate(self.motions):
+            if mot and self.speakers[k] == cid:
+                evts.append((k, mot, self.times[k][0], self.times[k][1]))
+        if not evts:
+            return True, 0.0, 0.0
+        # Before first entrance event if it is an `enter_*`, actor waits offstage
+        k0, m0, s0, e0 = evts[0]
+        if m0.startswith("enter_") and t < s0:
+            return False, 0.0, 0.0
+        visible = True
+        dx, dy = 0.0, 0.0
+        span = 0.55 * self.W
+        for k, mot, sk, ek in evts:
+            walk_d = min(0.85, max(0.32, (ek - sk) * 0.55))
+            if mot.startswith("enter_"):
+                side = -1.0 if mot.endswith("_left") else 1.0
+                if sk <= t <= sk + walk_d:
+                    u = (t - sk) / walk_d
+                    dx = side * span * (1.0 - _smoothstep(u))
+                    dy = -abs(math.sin(u * math.pi * 5.0)) * 12.0 * self.res_scale
+                visible = t >= sk
+            elif mot.startswith("exit_"):
+                side = -1.0 if mot.endswith("_left") else 1.0
+                ex_start = max(sk, ek - walk_d)
+                if ex_start <= t <= ek:
+                    u = (t - ex_start) / max(0.1, ek - ex_start)
+                    dx = side * span * _smoothstep(u)
+                    dy = -abs(math.sin(u * math.pi * 5.0)) * 12.0 * self.res_scale
+                elif t > ek:
+                    visible = False
+        return visible, dx, dy
+
+    def _shot_target(self, idx, t):
+        """Return (zoom, focus_x, focus_y, cam_kind) for chunk `idx`."""
+        kind = self.cams[idx] if (self.cams and idx < len(self.cams) and self.cams[idx]) else None
+        spk_id = self.speakers[idx] if self.speakers else None
+        a = self.actors.get(spk_id) if (self.cast_spec and spk_id) else None
+        cx = a.cx if a else self.W * 0.5
+        hy = a.head_pivot[1] if a else self.H * 0.36
+        ts, te = self.times[idx]
+        if not kind:
+            # Automatic cinema camera variety from expression & turn order
+            expr = self.exprs[idx] if idx < len(self.exprs) else "deadpan"
+            if idx == 0 and (t - ts) < 1.2:
+                kind = "wide"
+            elif expr in ("shocked", "angry", "point", "laughing"):
+                kind = "closeup"
+            elif self.cast_spec and len(self.actor_order) >= 2:
+                kind = "twoshot"
+            else:
+                kind = "wide"
+        if kind == "wide":
+            return 1.0, self.W * 0.5, self.H * 0.45, kind
+        if kind == "closeup":
+            return 1.32, cx, max(self.H * 0.25, min(self.H * 0.60, hy * 1.06)), kind
+        if kind == "cut":
+            return 1.24, cx, max(self.H * 0.26, min(self.H * 0.58, hy * 1.06)), kind
+        if kind == "twoshot":
+            if self.cast_spec and len(self.actor_order) >= 2 and a:
+                others = [self.actors[c] for c in self.actor_order if c != spk_id]
+                other = min(others, key=lambda o: abs(o.cx - cx))
+                return 1.15, 0.5 * (cx + other.cx), self.H * 0.44, kind
+            return 1.12, cx, self.H * 0.44, kind
+        if kind in ("pan_left", "pan_right"):
+            u = _smoothstep((t - ts) / max(0.25, te - ts))
+            p0, p1 = (0.64 * self.W, 0.36 * self.W) if kind == "pan_left" else (0.36 * self.W, 0.64 * self.W)
+            return 1.18, p0 + (p1 - p0) * u, self.H * 0.44, kind
+        if kind == "shake":
+            return 1.12, cx, self.H * 0.44, kind
+        return 1.0, self.W * 0.5, self.H * 0.45, "wide"
+
+    def _cinema_world_matrix(self, t, idx, prev_idx, cs):
+        """Return (Cam_world_3x3, zoom, focus_kind) interpolating smoothly across cuts."""
+        z1, fx1, fy1, kind = self._shot_target(idx, t)
+        if kind == "cut" or idx == prev_idx:
+            z, fx, fy = z1, fx1, fy1
+        else:
+            z0, fx0, fy0, _ = self._shot_target(prev_idx, t)
+            blend = _smoothstep((t - cs) / 0.45)
+            z = z0 + (z1 - z0) * blend
+            fx = fx0 + (fx1 - fx0) * blend
+            fy = fy0 + (fy1 - fy0) * blend
+        max_dx = max(0.0, self.W * (z - 1.0) * 0.5)
+        max_dy_lo = max(0.0, self.H * (z - 1.0) * 0.55)
+        max_dy_hi = max(0.0, self.H * (z - 1.0) * 0.45)
+        dx = _clamp((self.W * 0.5 - fx) * z, -max_dx, max_dx)
+        dy = _clamp((self.H * 0.44 - fy) * z, -max_dy_lo, max_dy_hi)
+        if kind == "shake":
+            d = max(0.0, t - cs)
+            if d < 0.55:
+                amp = math.exp(-d * 6.5) * 16.0 * self.res_scale
+                dx += math.sin(d * 48.0) * amp
+                dy += math.cos(d * 39.0) * amp * 0.6
+        return rot_about(self.W * 0.5, self.H * 0.5, 0.0, dx, dy, z), z, kind
 
     # ---- one frame (returns BGR uint8)
     def frame(self, fi):
         sp = self.spec
-        t = fi / FPS
+        t = fi / self.fps
         e = float(self.envs[fi])
         h = float(self.hopen[fi]) if t < self.dur + 0.2 else 0.0
+        dh = h - (float(self.hopen[max(0, fi - 2)]) if t < self.dur + 0.2 else 0.0)
         bk = self.blink(t)
         ci = self.chunk_at(t)
         cur = self.exprs[ci] if ci is not None else self.exprs[-1]
@@ -406,66 +695,202 @@ class Renderer:
         prev = self.exprs[ci - 1] if (ci is not None and ci > 0) else cur
         flick = 0.96 + 0.04 * math.sin(t * 3.1) + 0.02 * math.sin(t * 11.7)
         crowd = self._crowd_energy(t) if self.audience_type != "none" else 0.0
-        frame = self.base + self.light * flick
-        if self.lighting in ("club", "neon"):
-            frame = frame + self._moving_lights(t, e, crowd)
-            self._draw_motes(frame, t)
-        elif self.lighting == "warm":
-            frame = frame + self._moving_lights(t, e, crowd) * 0.55
-            self._draw_motes(frame, t)
-        chara = self.make_chara(cur, h, bk)
-        fcr = (t - cs) / 0.14
-        if prev != cur and 0 <= fcr < 1:
-            f = fcr * fcr * (3 - 2 * fcr)
-            chara = self.make_chara(prev, h, bk) * (1 - f) + chara * f
-        head, body = chara * self.HM, chara * (1 - self.HM)
         pulse = 0.0
         if sp.get("punch", True):
             for c in self.cuts:
                 d = t - c
                 if 0 <= d < 0.5:
                     pulse += 0.034 * math.exp(-d / 0.16)
-        zoom = 1.0 + 0.05 * (t / self.total) + 0.010 * min(e, 1) + pulse
-        Cam = rot_about(self.W * 0.5, self.H * 0.40, 0, 0, 0, zoom)
-        Bm = rot_about(self.W * 0.5, self.H * 0.91, 0.5 * math.sin(t * 1.1), 2 * math.sin(t * 0.8), 4 * e)
-        hr = 1.1 * math.sin(t * 1.9) + 2.0 * e * math.sin(t * 7.4)
-        Hm = rot_about(self.head_pivot[0], self.head_pivot[1], hr, 3 * math.sin(t * 1.3), -6 * e)
-        Mb, Mh = Cam @ Bm, Cam @ Bm @ Hm
-        wb = cv2.warpAffine(body, Mb[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
-        wh = cv2.warpAffine(head, Mh[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
-        frame = frame * (1 - wb[..., 3:4]) + wb[..., :3]
-        frame = frame * (1 - wh[..., 3:4]) + wh[..., :3]
+        idx = ci if ci is not None else len(self.times) - 1
+        prev_idx = max(0, idx - 1)
+        cur_sc = self.scenes_list[idx] if idx < len(self.scenes_list) else "stage"
+        prev_sc = self.scenes_list[prev_idx] if prev_idx < len(self.scenes_list) else cur_sc
+        tr_kind = self.transitions[idx] if (self.transitions and idx < len(self.transitions) and self.transitions[idx]) else "crossfade"
+        tr_dur = 0.55
+        tr_d = t - cs
+        in_trans = (cur_sc != prev_sc) and (tr_kind != "cut") and (0.0 <= tr_d < tr_dur)
+
+        frame, mid_layer, fg_layer = self._scene_bg(cur_sc, t, e, crowd, flick)
+        black_fade = 1.0
+        if in_trans:
+            u = _smoothstep(tr_d / tr_dur)
+            prev_f, prev_mid, prev_fg = self._scene_bg(prev_sc, t, e, crowd, flick)
+            if tr_kind == "fade_black":
+                if u < 0.5:
+                    frame, mid_layer, fg_layer = prev_f, prev_mid, prev_fg
+                    black_fade = 1.0 - _smoothstep(u * 2.0)
+                else:
+                    black_fade = _smoothstep((u - 0.5) * 2.0)
+            elif tr_kind == "whip_pan":
+                shift = int(round((1.0 - u) * self.W * 0.45))
+                cur_s = np.roll(frame, -shift, axis=1)
+                prv_s = np.roll(prev_f, self.W - shift, axis=1)
+                frame = cv2.blur(prv_s * (1.0 - u) + cur_s * u, (max(3, int(28 * self.res_scale)), 1))
+            else:
+                frame = prev_f * (1.0 - u) + frame * u
+                if u < 0.5 and prev_mid is not None:
+                    mid_layer = prev_mid
+        frame = self._draw_bgra_layer(frame, mid_layer)
+
+        has_cam_cue = bool(self.cams and any(self.cams))
+        use_world_cam = self.cinema_cam or has_cam_cue
+        Cam_world = None
+        world_zoom = 1.0
+        if use_world_cam:
+            Cam_world, world_zoom, _ = self._cinema_world_matrix(t, idx, prev_idx, cs)
+            Cam = np.eye(3, dtype=np.float64)
+        else:
+            zoom = 1.0 + 0.05 * (t / self.total) + 0.010 * min(e, 1) + pulse
+            Cam = rot_about(self.W * 0.5, self.H * 0.40, 0, 0, 0, zoom)
+
+        if self.cast_spec:
+            active_spk = self.speakers[idx]
+            fcr = (t - cs) / 0.14
+            if self.layout == "cutaway":
+                a = self.actors[active_spk]
+                visible, walk_dx, walk_dy = self._actor_motion(active_spk, t)
+                if visible:
+                    cur_e = self.exprs[idx]
+                    prev_e = self.exprs[prev_idx] if self.speakers[prev_idx] == active_spk else cur_e
+                    bk_a = self._blink_at(t, a.blinks)
+                    chara = self.make_chara(cur_e, h, bk_a, actor=a, dh=dh)
+                    if prev_e != cur_e and 0 <= fcr < 1:
+                        f = fcr * fcr * (3 - 2 * fcr)
+                        chara = self.make_chara(prev_e, h, bk_a, actor=a, dh=dh) * (1 - f) + chara * f
+                    head, body = chara * a.HM, chara * (1 - a.HM)
+                    cur_g = self.gestures[idx] if (self.gestures and idx < len(self.gestures)) else "talk"
+                    Bm = rot_about(self.W * 0.5, self.H * 0.91, 0.5 * math.sin(t * 1.1),
+                                   2 * math.sin(t * 0.8) + walk_dx, 4 * e + walk_dy)
+                    if getattr(a, "rig", None) is not None:
+                        pose = RIG.gesture_pose(cur_g, t, e=e, walking=(abs(walk_dx) > 1.0), phase=a.phase)
+                        for wl, dim_l in a.rig.compose(head, Cam, Bm, pose, dim=1.0):
+                            frame = frame * (1 - wl[..., 3:4]) + wl[..., :3] * dim_l
+                    else:
+                        hr = 1.1 * math.sin(t * 1.9) + 2.0 * e * math.sin(t * 7.4)
+                        Hm = rot_about(a.head_pivot[0], a.head_pivot[1], hr, 3 * math.sin(t * 1.3), -6 * e)
+                        Mb, Mh = Cam @ Bm, Cam @ Bm @ Hm
+                        wb = cv2.warpAffine(body, Mb[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
+                        wh = cv2.warpAffine(head, Mh[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
+                        frame = frame * (1 - wb[..., 3:4]) + wb[..., :3]
+                        frame = frame * (1 - wh[..., 3:4]) + wh[..., :3]
+            else:
+                # Side-by-side stage: always draw back tier before front tier, active speaker on top within tier
+                draw_list = sorted(self.actor_order, key=lambda cid: (not self.actors[cid].back_tier, cid == active_spk))
+                blurred_bg = False
+                cur_g = self.gestures[idx] if (self.gestures and idx < len(self.gestures)) else "talk"
+                for cid in draw_list:
+                    a = self.actors[cid]
+                    visible, walk_dx, walk_dy = self._actor_motion(cid, t)
+                    if not visible:
+                        continue
+                    is_spk = cid == active_spk and t < self.dur + 0.2
+                    if is_spk and use_world_cam and world_zoom >= 1.24 and not blurred_bg:
+                        frame = cv2.GaussianBlur(frame, (0, 0), max(0.8, (world_zoom - 1.20) * 14.0))
+                        blurred_bg = True
+                    cur_e = self.exprs[idx] if cid == active_spk else self.reactions[idx].get(cid, "deadpan")
+                    prev_e = (self.exprs[prev_idx] if cid == self.speakers[prev_idx]
+                              else self.reactions[prev_idx].get(cid, "deadpan"))
+                    if cur_e not in a.RGB:
+                        cur_e = next(iter(a.RGB))
+                    if prev_e not in a.RGB:
+                        prev_e = cur_e
+                    bk_a = self._blink_at(t, a.blinks)
+                    chara = self.make_chara(cur_e, h if is_spk else 0.0, bk_a, actor=a, dh=dh if is_spk else 0.0)
+                    if prev_e != cur_e and 0 <= fcr < 1:
+                        f = fcr * fcr * (3 - 2 * fcr)
+                        chara = self.make_chara(prev_e, h if is_spk else 0.0, bk_a, actor=a, dh=dh if is_spk else 0.0) * (1 - f) + chara * f
+                    head, body = chara * a.HM, chara * (1 - a.HM)
+                    piv_y = a.bottom_y - 60 * self.res_scale
+                    if is_spk:
+                        sc_a = 1.035
+                        g_rot = 2.0 * math.sin(t * 7.0) if cur_g == "point" else (0.0 if cur_g != "wave" else 3.2 * math.sin(t * 8.0))
+                        g_ty = (-7.0 * abs(math.sin(t * 4.2))) if cur_g == "shrug" else 0.0
+                        Bm = rot_about(a.cx, piv_y, 0.45 * math.sin(t * 1.2) + g_rot,
+                                       1.5 * math.sin(t * 0.9) + walk_dx, 3.5 * e + walk_dy + g_ty, sc_a)
+                        hr = 1.1 * math.sin(t * 1.9 + a.phase) + 1.8 * e * math.sin(t * 7.4) + (6.0 if cur_g == "facepalm" else 0.0)
+                        Hm = rot_about(a.head_pivot[0], a.head_pivot[1], hr, 2.5 * math.sin(t * 1.3), -5 * e)
+                        dim = 1.0
+                    else:
+                        groove = -3.0 * crowd * abs(math.sin(t * 4.5 + a.phase))
+                        Bm = rot_about(a.cx, piv_y, 0.35 * math.sin(t * 1.0 + a.phase),
+                                       walk_dx, groove + walk_dy, 0.985)
+                        nod = 1.6 * math.sin(t * 3.1 + a.phase) + 2.2 * crowd * math.sin(t * 6.8 + a.phase)
+                        Hm = rot_about(a.head_pivot[0], a.head_pivot[1], nod, 0.0, -2.5 * crowd * abs(math.sin(t * 4.8 + a.phase)))
+                        dim = 0.88
+                    if getattr(a, "rig", None) is not None:
+                        pose = RIG.gesture_pose(cur_g if is_spk else "idle", t, e=(e if is_spk else 0.0),
+                                                walking=(abs(walk_dx) > 1.0), phase=a.phase)
+                        for wl, dim_l in a.rig.compose(head, Cam, Bm, pose, dim=dim):
+                            frame = frame * (1 - wl[..., 3:4]) + wl[..., :3] * dim_l
+                    else:
+                        Mb, Mh = Cam @ Bm, Cam @ Bm @ Hm
+                        wb = cv2.warpAffine(body, Mb[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
+                        wh = cv2.warpAffine(head, Mh[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
+                        frame = frame * (1 - wb[..., 3:4]) + wb[..., :3] * dim
+                        frame = frame * (1 - wh[..., 3:4]) + wh[..., :3] * dim
+        else:
+            chara = self.make_chara(cur, h, bk, dh=dh)
+            fcr = (t - cs) / 0.14
+            if prev != cur and 0 <= fcr < 1:
+                f = fcr * fcr * (3 - 2 * fcr)
+                chara = self.make_chara(prev, h, bk, dh=dh) * (1 - f) + chara * f
+            head, body = chara * self.HM, chara * (1 - self.HM)
+            Bm = rot_about(self.W * 0.5, self.H * 0.91, 0.5 * math.sin(t * 1.1), 2 * math.sin(t * 0.8), 4 * e)
+            if getattr(self, "rig", None) is not None:
+                cur_g = self.gestures[idx] if (self.gestures and idx < len(self.gestures)) else "talk"
+                pose = RIG.gesture_pose(cur_g, t, e=e, walking=False, phase=0.0)
+                for wl, dim_l in self.rig.compose(head, Cam, Bm, pose, dim=1.0):
+                    frame = frame * (1 - wl[..., 3:4]) + wl[..., :3] * dim_l
+            else:
+                hr = 1.1 * math.sin(t * 1.9) + 2.0 * e * math.sin(t * 7.4)
+                Hm = rot_about(self.head_pivot[0], self.head_pivot[1], hr, 3 * math.sin(t * 1.3), -6 * e)
+                Mb, Mh = Cam @ Bm, Cam @ Bm @ Hm
+                wb = cv2.warpAffine(body, Mb[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
+                wh = cv2.warpAffine(head, Mh[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
+                frame = frame * (1 - wb[..., 3:4]) + wb[..., :3]
+                frame = frame * (1 - wh[..., 3:4]) + wh[..., :3]
+
+        frame = self._draw_bgra_layer(frame, fg_layer)
+        if Cam_world is not None:
+            frame = cv2.warpAffine(frame, Cam_world[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+        if black_fade < 1.0:
+            frame = frame * black_fade
         frame = frame * self.grad
-        if self.audience_type != "none":
-            self._draw_audience(frame, t, e, crowd)
-        if self.lighting in ("club", "neon"):
-            self.overlay(frame, self._truss, 0, 0, 1.0)
-            for cx in self._can_xs:
-                cv2.circle(frame, (cx, 38), 10, (180, 215, 255), -1, cv2.LINE_AA)
+        s = self.res_scale
+        if cur_sc == "stage":
+            if self.audience_type != "none":
+                self._draw_audience(frame, t, e, crowd)
+            if self.lighting in ("club", "neon"):
+                self.overlay(frame, self._truss, 0, 0, 1.0)
+                cy_can = int(round(38 * s))
+                rad_can = max(4, int(round(10 * s)))
+                for cx in self._can_xs:
+                    cv2.circle(frame, (cx, cy_can), rad_can, (180, 215, 255), -1, cv2.LINE_AA)
         if self.sign is not None:
             sf = 0.92 + 0.08 * math.sin(t * 5.3) * (1 if int(t * 2) % 9 else 0.4)
-            sign_y = -18 if self.H >= self.W else -34
+            sign_y = int(round((-18 if self.H >= self.W else -34) * s))
             self.overlay(frame, self.sign, (self.W - self.sign.shape[1]) // 2, sign_y, sf)
         if self.wm is not None:
             wh_px, ww_px = self.wm.shape[:2]
-            top_y = 58 if self.lighting in ("club", "neon") else 28
-            if self.H >= self.W and self.sign is not None and ww_px > 320 and self.wm_pos in ("top-left", "top-right"):
-                top_y = 152
-            bot_y = self.H - wh_px - 28
+            pad = int(round(28 * s))
+            top_y = int(round((58 if self.lighting in ("club", "neon") else 28) * s))
+            if self.H >= self.W and self.sign is not None and ww_px > 320 * s and self.wm_pos in ("top-left", "top-right"):
+                top_y = int(round(152 * s))
+            bot_y = self.H - wh_px - pad
             pos_map = {
-                "top-left": (28, top_y),
-                "top-right": (self.W - ww_px - 28, top_y),
-                "bottom-left": (28, bot_y),
-                "bottom-right": (self.W - ww_px - 28, bot_y),
-                "center-top": ((self.W - ww_px) // 2, (192 if self.sign is not None else top_y) if self.H >= self.W else (122 if self.sign is not None else top_y)),
+                "top-left": (pad, top_y),
+                "top-right": (self.W - ww_px - pad, top_y),
+                "bottom-left": (pad, bot_y),
+                "bottom-right": (self.W - ww_px - pad, bot_y),
+                "center-top": ((self.W - ww_px) // 2, (int(round(192 * s)) if self.sign is not None else top_y) if self.H >= self.W else (int(round(122 * s)) if self.sign is not None else top_y)),
             }
-            wx, wy = pos_map.get(self.wm_pos, (self.W - ww_px - 28, top_y))
+            wx, wy = pos_map.get(self.wm_pos, (self.W - ww_px - pad, top_y))
             self.overlay(frame, self.wm, wx, wy, self.wm_op)
         ss = sp.get("spoiler_secs", 4.2)
         if self.spoil is not None and t < ss:
             sp_x = (self.W - self.spoil.shape[1]) // 2
-            self.overlay(frame, self.spoil, sp_x, -30, min(1, t / 0.3) * min(1, (ss - t) / 0.5) * (0.85 + 0.15 * math.sin(t * 9)))
-        cap_y = sp.get("caption_y", 1380 if self.H >= self.W else self.H - 360)
+            self.overlay(frame, self.spoil, sp_x, int(round(-30 * s)), min(1, t / 0.3) * min(1, (ss - t) / 0.5) * (0.85 + 0.15 * math.sin(t * 9)))
+        cap_y = int(round(sp.get("caption_y", 1380 if self.H >= self.W else self.H - 360)))
         if t > self.dur + 0.15:
             if self.endc is not None:
                 self.overlay(frame, self.endc, (self.W - self.endc.shape[1]) // 2, cap_y, min(1, (t - self.dur - 0.15) / 0.4))
@@ -483,8 +908,9 @@ def _init(spec):
 
 def _encode_segment(job):
     idx, f0, f1, out, ffmpeg = job
-    cmd = [ffmpeg, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{_R.W}x{_R.H}", "-r", str(FPS), "-i", "-",
-           "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-g", str(FPS), out + ".part.mp4"]
+    fps = getattr(_R, "fps", FPS)
+    cmd = [ffmpeg, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{_R.W}x{_R.H}", "-r", str(fps), "-i", "-",
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-g", str(fps), out + ".part.mp4"]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     for fi in range(f0, f1):
         p.stdin.write(_R.frame(fi).tobytes())
@@ -499,19 +925,32 @@ ASPECT_SIZES = {
     "9:16": (1080, 1920),
     "16:9": (1920, 1080),
 }
+RESOLUTION_SIZES = {
+    ("9:16", "hd"): (1080, 1920),
+    ("9:16", "draft"): (720, 1280),
+    ("16:9", "hd"): (1920, 1080),
+    ("16:9", "draft"): (1280, 720),
+}
 
 
 # --------------------------------------------------------------------------- public API
 def render_video(audio_path, chunks, timing, char_name, out_path, *, tail=2.4, end_text="", sign_text="ROAST NIGHT",
                  spoiler_text="", preview_seconds=None, workers=None, caption_y=None, punch=True,
                  stage_fx=True, auto_laugh=True, laugh_volume=0.42, aspect="9:16",
+                 quality="hd", fps=FPS, cinema_cam=False, face_each_other=False,
+                 scene="stage", bgm="none", bgm_volume=0.22, sfx_volume=0.45, subtitle_style="reel",
                  bg_style="brick", lighting=None, audience_type=None, audience_pos="bottom",
                  watermark_on=True, watermark_name="Mic Down", watermark_handle="@micd.own",
-                 watermark_pos="top-right", watermark_opacity=0.78, progress=None):
+                 watermark_pos="top-right", watermark_opacity=0.78,
+                 cast=None, layout="stage", progress=None):
     """chunks: list of {'text','expr'}; timing: [[start,end],...] in seconds."""
-    rw, rh = ASPECT_SIZES.get(aspect, (W, H))
+    q_key = "draft" if quality == "draft" else "hd"
+    rw, rh = RESOLUTION_SIZES.get((aspect, q_key), ASPECT_SIZES.get(aspect, (W, H)))
+    fps = max(12, min(60, int(fps or FPS)))
+    res_s = rw / (1920.0 if rw > rh else 1080.0)
     if caption_y is None:
-        caption_y = 1380 if rh >= rw else rh - 360
+        base_cy = (1460 if subtitle_style == "cinema" else 1380) if rh >= rw else (790 if subtitle_style == "cinema" else 720)
+        caption_y = int(round(base_cy * res_s))
     if lighting is None:
         lighting = "club" if stage_fx else "none"
     if audience_type is None:
@@ -523,40 +962,80 @@ def render_video(audio_path, chunks, timing, char_name, out_path, *, tail=2.4, e
         x = A.decode_mono16k(audio_path)
         dur = len(x) / 16000.0
         total = dur + tail
-        n_frames_total = int(round(total * FPS))
-        env = A.envelope(x, FPS, n_frames_total + 6, dur)
+        n_frames_total = int(round(total * fps))
+        env = A.envelope(x, fps, n_frames_total + 6, dur)
         hopen = np.clip((env - 0.05) / 0.75, 0, 1) ** 0.85
         hopen = np.convolve(hopen, [0.25, 0.5, 0.25], mode="same")
         envs = np.convolve(env, np.ones(7) / 7, mode="same")
         env_path = os.path.join(tmp, "env.npz")
         np.savez(env_path, env=env, hopen=hopen, envs=envs)
         laugh_windows = []
-        join_audio = audio_path
-        if auto_laugh or audience_type != "none" or lighting != "none":
+        reactions = []
+        has_stage = (scene == "stage") or any(c.get("scene") == "stage" for c in chunks)
+        if has_stage and (auto_laugh or audience_type != "none" or lighting != "none"):
             reactions, laugh_windows = sfx.plan_reactions(x, chunks, timing, dur, tail=tail)
-            if auto_laugh and reactions and laugh_volume > 0:
-                prog(0.02, "Mixing crowd laughter")
-                mixed = os.path.join(tmp, "mixed.wav")
-                sfx.mix_sfx(audio_path, mixed, reactions, total, volume=laugh_volume)
-                join_audio = mixed
+        sfx_cues = []
+        bgm_segs = []
+        cur_bgm = bgm or "none"
+        for i, ch in enumerate(chunks):
+            t0, t1 = timing[i]
+            for sname in ch.get("sfx") or []:
+                sfx_cues.append((float(t0), sname))
+            if ch.get("bgm"):
+                cur_bgm = ch["bgm"]
+            if cur_bgm and cur_bgm != "none":
+                if bgm_segs and bgm_segs[-1][2] == cur_bgm:
+                    bgm_segs[-1][1] = float(t1)
+                else:
+                    bgm_segs.append([float(t0), float(t1), cur_bgm])
+        if bgm_segs and tail > 0:
+            bgm_segs[-1][1] = float(total)
+        join_audio = audio_path
+        use_reactions = reactions if (auto_laugh and laugh_volume > 0) else []
+        if use_reactions or sfx_cues or (bgm_segs and bgm_volume > 0):
+            prog(0.02, "Mixing soundtrack & SFX")
+            mixed = os.path.join(tmp, "mixed.wav")
+            eff_sfx_vol = max(sfx_volume, laugh_volume if use_reactions else 0.0)
+            sfx.mix_movie_audio(audio_path, mixed, use_reactions, sfx_cues, bgm_segs, total,
+                                sfx_volume=eff_sfx_vol, bgm_volume=bgm_volume)
+            join_audio = mixed
         prog(0.03, "Drawing captions")
         caps_dir = os.path.join(tmp, "caps")
+        chunk_speakers = None
+        if cast:
+            from .dialogue import CAST_COLORS
+            name_by_id = {c["char"]: (c.get("name") or Character(c["char"]).name) for c in cast}
+            col_by_id = {c["char"]: c.get("color") or CAST_COLORS[i % len(CAST_COLORS)] for i, c in enumerate(cast)}
+            chunk_speakers = [(name_by_id.get(c["speaker"], c["speaker"]), col_by_id.get(c["speaker"], "#ff4fa3")) for c in chunks]
         C.render_images(
             caps_dir, [c["text"] for c in chunks], end_text, sign_text, spoiler_text,
             watermark_name=(watermark_name if watermark_on else ""),
             watermark_handle=(watermark_handle if watermark_on else ""),
+            chunk_speakers=chunk_speakers, subtitle_style=subtitle_style,
         )
         spec = {"char": char_name, "caps_dir": caps_dir, "timing": timing, "exprs": [c["expr"] for c in chunks],
                 "n_chunks": len(chunks), "dur": dur, "total": total, "env_path": env_path, "caption_y": caption_y,
                 "punch": punch, "spoiler_secs": 4.2, "stage_fx": stage_fx, "laugh_windows": laugh_windows,
-                "width": rw, "height": rh, "bg_style": bg_style, "lighting": lighting,
+                "width": rw, "height": rh, "fps": fps, "cinema_cam": cinema_cam,
+                "face_each_other": face_each_other,
+                "scene": scene or "stage",
+                "scenes": [c.get("scene") for c in chunks],
+                "transitions": [c.get("transition") for c in chunks],
+                "bg_style": bg_style, "lighting": lighting,
                 "audience_type": audience_type, "audience_pos": audience_pos,
-                "watermark_pos": watermark_pos, "watermark_opacity": watermark_opacity}
-        last = n_frames_total if preview_seconds is None else min(n_frames_total, int(preview_seconds * FPS))
+                "watermark_pos": watermark_pos, "watermark_opacity": watermark_opacity,
+                "cast": cast, "layout": layout,
+                "speakers": [c.get("speaker", char_name) for c in chunks] if cast else None,
+                "reactions": [c.get("reactions", {}) for c in chunks] if cast else None,
+                "cams": [c.get("cam") for c in chunks],
+                "motions": [c.get("motion") for c in chunks],
+                "gestures": [c.get("gesture") for c in chunks]}
+        last = n_frames_total if preview_seconds is None else min(n_frames_total, int(preview_seconds * fps))
+        seg_len = max(60, fps * 3)
         ff = A.ffmpeg_exe()
         jobs = []
-        for k, f0 in enumerate(range(0, last, SEG_FRAMES)):
-            jobs.append((k, f0, min(last, f0 + SEG_FRAMES), os.path.join(tmp, f"seg_{k:04d}.mp4"), ff))
+        for k, f0 in enumerate(range(0, last, seg_len)):
+            jobs.append((k, f0, min(last, f0 + seg_len), os.path.join(tmp, f"seg_{k:04d}.mp4"), ff))
         if workers is None:
             workers = max(1, min(4, (os.cpu_count() or 2) // 2))
         done = 0
@@ -577,11 +1056,11 @@ def render_video(audio_path, chunks, timing, char_name, out_path, *, tail=2.4, e
         with open(lst, "w") as f:
             for j in jobs:
                 f.write("file '" + j[3].replace("\\", "/") + "'\n")
-        vid_len = last / FPS
+        vid_len = last / fps
         os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
         part = out_path + ".part.mp4"
         cmd = [ff, "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-i", join_audio, "-map", "0:v", "-map", "1:a",
-               "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-af", "apad", "-t", f"{vid_len:.3f}", "-movflags", "+faststart", part]
+               "-c:v", "copy", "-c:a", "aac", "-ac", "2", "-ar", "44100", "-b:a", "192k", "-af", "apad", "-t", f"{vid_len:.3f}", "-movflags", "+faststart", part]
         if subprocess.run(cmd).returncode != 0:
             raise RuntimeError("ffmpeg failed while joining the video")
         os.replace(part, out_path)

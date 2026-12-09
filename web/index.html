@@ -21,6 +21,8 @@
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-stage" viewBox="0 0 24 24"><path d="M4 4h16M7 4l-2 10M17 4l2 10M12 4v6M4 20h16"/><circle cx="12" cy="14" r="2.5"/></symbol>
+  <symbol id="i-conv" viewBox="0 0 24 24"><path d="M4 6a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3v-3H6a2 2 0 0 1-2-2z"/><path d="M18 9h1a2 2 0 0 1 2 2v5l-3-2h-4"/></symbol>
+  <symbol id="i-movie" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 5v14M17 5v14M2 10h5M17 10h5M2 14h5M17 14h5M10 9l5 3-5 3z"/></symbol>
 </svg>
 
 <a class="skip" href="#main">Skip to content</a>
@@ -29,6 +31,8 @@
     <a class="brand" href="#create"><svg class="ic"><use href="#i-mic"/></svg><span>Standup Studio</span></a>
     <nav class="tabs" aria-label="Main">
       <a href="#create" data-tab="create"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Create</a>
+      <a href="#conversation" data-tab="conversation"><svg class="ic" aria-hidden="true"><use href="#i-conv"/></svg>Conversation</a>
+      <a href="#movie" data-tab="movie"><svg class="ic" aria-hidden="true"><use href="#i-movie"/></svg>Movie</a>
       <a href="#stage" data-tab="stage"><svg class="ic" aria-hidden="true"><use href="#i-stage"/></svg>Stage</a>
       <a href="#characters" data-tab="characters"><svg class="ic" aria-hidden="true"><use href="#i-face"/></svg>Characters</a>
       <a href="#library" data-tab="library"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg>Library <span class="count" id="libCount" hidden></span></a>
@@ -169,6 +173,217 @@
           <a class="btn good block" id="btnDownload" hidden><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download video</a>
         </div>
         <p class="hint center" id="renderHint">Create captions to unlock rendering.</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= CONVERSATION ================= -->
+  <section id="view-conversation" class="view" hidden>
+    <div class="hero">
+      <h1>Multi-character conversation</h1>
+      <p>Pick 2 to 4 comedians with their own local voices, write one dialogue script, and let listeners react on stage or cut between speakers.</p>
+    </div>
+
+    <div class="layout">
+      <div class="steps">
+        <!-- Step 1: Cast & camera layout -->
+        <section class="card" aria-labelledby="h-conv1">
+          <div class="card-head">
+            <span class="num" id="convN1">1</span>
+            <h2 id="h-conv1">Pick 2–4 characters &amp; voices</h2>
+            <span class="hint" id="convCastCount">0 selected</span>
+          </div>
+          <div class="conv-cast" id="convCastGrid"></div>
+          <p class="msg" id="convCastMsg" role="alert" hidden></p>
+
+          <fieldset class="field">
+            <legend>Camera layout</legend>
+            <div class="seg grid2">
+              <label><input type="radio" name="convLayout" value="stage" checked><span><strong>Side-by-Side Stage</strong><small>All cast on stage; listeners nod &amp; react</small></span></label>
+              <label><input type="radio" name="convLayout" value="cutaway"><span><strong>Cutaway Camera</strong><small>Active speaker fills frame on each turn</small></span></label>
+            </div>
+          </fieldset>
+          <div class="grid2">
+            <label class="field"><span>Resolution</span>
+              <select id="convQuality">
+                <option value="hd" selected>Full HD (1080p)</option>
+                <option value="draft">Fast Draft (720p)</option>
+              </select>
+            </label>
+            <label class="field"><span>Frame rate</span>
+              <select id="convFps">
+                <option value="30" selected>30 fps (Standard)</option>
+                <option value="60">60 fps (Smooth HD)</option>
+                <option value="24">24 fps (Film Draft)</option>
+              </select>
+            </label>
+          </div>
+          <label class="check"><input type="checkbox" id="convCinemaCam" checked><span>Cinema camera motion (auto close-up zooms, two-shots &amp; pans)</span></label>
+          <label class="check"><input type="checkbox" id="convFaceEachOther" checked><span>Face each other on stage (mirror right-side speakers)</span></label>
+        </section>
+
+        <!-- Step 2: Script -->
+        <section class="card" aria-labelledby="h-conv2">
+          <div class="card-head">
+            <span class="num" id="convN2">2</span>
+            <h2 id="h-conv2">Write conversation script</h2>
+            <button type="button" class="btn small ghost" id="convBtnSample">Load sample conversation</button>
+          </div>
+          <div class="conv-chips-wrap">
+            <span class="hint">Insert speaker line:</span>
+            <div class="conv-chips" id="convChips"></div>
+          </div>
+          <label class="field"><span>Format: <code>Name: [tag] Line</code> — tags work per turn like <code>[shock]</code>, <code>[laugh]</code>, <code>[angry]</code>, <code>[point]</code>, <code>[teasing]</code>, <code>[smug]</code>, <code>[shrug]</code></span>
+            <textarea id="convScript" rows="8" placeholder="Mic Bhai: [smug] Bro, 99 missed calls from mom.&#10;Aryan: [shock] Did you tell her standup is a real job?&#10;Mic Didi: [laugh] Even I wouldn't risk that call!"></textarea></label>
+          <div class="grid2">
+            <label class="field"><span>Max characters per caption <output id="convMaxOut">46</output></span>
+              <input type="range" id="convMaxChars" min="22" max="60" value="46"></label>
+            <div class="field">
+              <span>Stage &amp; watermark</span>
+              <p class="hint" id="convStageSummary"></p>
+              <a class="hint" href="#stage">Edit background, audience &amp; watermark</a>
+            </div>
+          </div>
+        </section>
+
+        <!-- Step 3: Audio & timeline -->
+        <section class="card" aria-labelledby="h-conv3">
+          <div class="card-head">
+            <span class="num" id="convN3">3</span>
+            <h2 id="h-conv3">Conversation audio &amp; reactions</h2>
+          </div>
+          <button type="button" class="btn primary" id="convBtnSpeak">Make conversation audio &amp; captions</button>
+          <p class="msg" id="convSpeakMsg" role="alert" hidden></p>
+          <audio id="convPlayer" controls hidden></audio>
+          <p class="msg" id="convStaleHint" hidden>Your script or cast changed — click "Make conversation audio &amp; captions" to update.</p>
+
+          <div id="convCapBox" hidden>
+            <div class="cap-bar">
+              <p id="convCapStats"></p>
+              <label class="field inline"><span>Timing shift <output id="convOffsetOut">0.00s</output></span>
+                <input type="range" id="convOffset" min="-0.5" max="0.5" step="0.05" value="0"></label>
+            </div>
+            <ol class="caps" id="convCaps"></ol>
+          </div>
+        </section>
+      </div>
+
+      <aside class="stage" aria-label="Conversation preview and render">
+        <div class="phone" id="convPhone">
+          <div class="stage-beams" id="convBeams"></div>
+          <span class="neon" id="convNeon">ROAST NIGHT</span>
+          <div class="conv-cast-stage" id="convCastStage"></div>
+          <div class="stage-crowd" id="convCrowd"></div>
+          <span class="wm-badge" id="convWm"></span>
+          <p class="bubble" id="convCap"><span class="conv-spk-pill" id="convCapSpk" hidden></span> <span id="convCapTxt">Dialogue captions show here</span></p>
+          <video id="convVideo" controls playsinline hidden></video>
+        </div>
+
+        <div class="progress" id="convProgress" hidden>
+          <div class="bar"><i id="convBarFill"></i></div>
+          <p role="status"><span id="convProgressMsg">Starting</span><b id="convProgressPct">0%</b></p>
+        </div>
+        <p class="msg" id="convRenderMsg" role="alert" hidden></p>
+
+        <div class="actions">
+          <button type="button" class="btn primary block" id="convBtnFull" disabled>Render full conversation</button>
+          <button type="button" class="btn block" id="convBtnPreview" disabled>Render 12-second preview</button>
+          <a class="btn good block" id="convBtnDownload" hidden><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download video</a>
+        </div>
+        <p class="hint center" id="convRenderHint">Generate conversation audio &amp; captions to unlock rendering.</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= MOVIE STUDIO ================= -->
+  <section id="view-movie" class="view" hidden>
+    <div class="hero">
+      <h1>Multi-scene animated movie</h1>
+      <p>Direct 2–5 minute comedy episodes across Living Room, Office, Cafe, Street &amp; Stage with smooth camera zooms, auto-ducking music, sound effects, and cached scenes.</p>
+    </div>
+
+    <div class="layout">
+      <div class="steps">
+        <!-- Step 1: Project & Cast -->
+        <section class="card" aria-labelledby="h-mv1">
+          <div class="card-head">
+            <span class="num">1</span>
+            <h2 id="h-mv1">Project, cast &amp; movie format</h2>
+            <button type="button" class="btn small ghost" id="mvBtnSample">Load 3-scene comedy sample</button>
+          </div>
+          <div class="mv-proj-bar">
+            <label class="field"><span>Movie title</span>
+              <input type="text" id="mvTitle" value="Office vs Mom Comedy Episode" maxlength="60"></label>
+            <label class="field"><span>Saved projects</span>
+              <select id="mvProjSelect"><option value="">Current unsaved</option></select></label>
+            <button type="button" class="btn small" id="mvBtnSave">Save project</button>
+          </div>
+          <p class="msg" id="mvProjMsg" role="alert" hidden></p>
+
+          <div class="conv-cast" id="mvCastGrid"></div>
+          <p class="msg" id="mvCastMsg" role="alert" hidden></p>
+
+          <div class="grid3">
+            <label class="field"><span>Aspect</span>
+              <select id="mvAspect">
+                <option value="16:9" selected>16:9 Widescreen HD</option>
+                <option value="9:16">9:16 Vertical Reel</option>
+              </select>
+            </label>
+            <label class="field"><span>Master frame rate</span>
+              <select id="mvFps">
+                <option value="60" selected>60 fps (Ultra Smooth HD)</option>
+                <option value="30">30 fps (Standard)</option>
+                <option value="24">24 fps (Film)</option>
+              </select>
+            </label>
+            <label class="field"><span>Subtitles</span>
+              <select id="mvSubStyle">
+                <option value="cinema" selected>Cinema Bottom Bar</option>
+                <option value="reel">Reel Speaker Pill</option>
+              </select>
+            </label>
+          </div>
+          <div class="grid2">
+            <label class="field"><span>End credit line</span>
+              <input type="text" id="mvEndText" value="Subscribe @micd.own for Part 2!" maxlength="80"></label>
+            <div class="field">
+              <span>Camera &amp; Staging</span>
+              <label class="check"><input type="checkbox" id="mvCinemaCam" checked><span>Auto camera zooms &amp; reaction close-ups</span></label>
+              <label class="check"><input type="checkbox" id="mvFaceEachOther" checked><span>Characters face each other on stage</span></label>
+            </div>
+          </div>
+        </section>
+
+        <!-- Step 2: Ordered Scenes -->
+        <section class="card" aria-labelledby="h-mv2">
+          <div class="card-head">
+            <span class="num">2</span>
+            <h2 id="h-mv2">Scenes storyboard</h2>
+            <button type="button" class="btn small primary" id="mvBtnAddScene">+ Add scene</button>
+          </div>
+          <p class="hint">Edited scenes re-render only their own cached segment — unchanged scenes stitch instantly.</p>
+          <div class="mv-scenes" id="mvScenes"></div>
+        </section>
+      </div>
+
+      <aside class="stage" aria-label="Movie preview and export">
+        <div class="phone wide" id="mvStageBox">
+          <p class="bubble" id="mvPlaceholder">Click "Load 3-scene comedy sample" or write your scenes, then render a 720p draft or 1080p 60fps master.</p>
+          <video id="mvVideo" controls playsinline hidden></video>
+        </div>
+
+        <div class="progress" id="mvProgress" hidden>
+          <div class="bar"><i id="mvBarFill"></i></div>
+          <p role="status"><span id="mvProgressMsg">Starting</span><b id="mvProgressPct">0%</b></p>
+        </div>
+        <p class="msg" id="mvRenderMsg" role="alert" hidden></p>
+
+        <div class="actions">
+          <button type="button" class="btn primary block" id="mvBtnDraft">Render Fast 720p Draft (24fps)</button>
+          <button type="button" class="btn block" id="mvBtnFull">Render Master 1080p Movie</button>
+          <a class="btn good block" id="mvBtnDownload" hidden><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download movie</a>
+        </div>
       </aside>
     </div>
   </section>
@@ -392,5 +607,7 @@
 
 <script src="app.js"></script>
 <script src="maker.js"></script>
+<script src="conversation.js"></script>
+<script src="movie.js"></script>
 </body>
 </html>
