@@ -1,0 +1,61 @@
+{
+  "id": "chintu",
+  "name": "Chintu",
+  "style": "toon",
+  "hair_style": "bald_tuft",
+  "outfit": "minimal_tee",
+  "height_scale": 0.94,
+  "proportions": {
+    "head_rx": 52,
+    "head_ry": 52,
+    "torso_h": 134,
+    "shoulder_w": 42,
+    "hip_w": 34,
+    "upper_arm": 60,
+    "forearm": 58,
+    "thigh": 72,
+    "shin": 72
+  },
+  "palette": {
+    "skin": [
+      146,
+      186,
+      226
+    ],
+    "skin_shadow": [
+      122,
+      158,
+      198
+    ],
+    "hair": [
+      30,
+      28,
+      30
+    ],
+    "shirt": [
+      244,
+      244,
+      246
+    ],
+    "jacket": [
+      244,
+      244,
+      246
+    ],
+    "pants": [
+      36,
+      36,
+      40
+    ],
+    "shoes": [
+      22,
+      22,
+      24
+    ],
+    "ink": [
+      16,
+      16,
+      18
+    ]
+  }
+}

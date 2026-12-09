@@ -1,0 +1,62 @@
+{
+  "id": "meera",
+  "name": "Meera",
+  "style": "human",
+  "hair_style": "wavy_long",
+  "outfit": "blazer_tee",
+  "earrings": true,
+  "height_scale": 0.96,
+  "proportions": {
+    "head_rx": 46,
+    "head_ry": 52,
+    "torso_h": 138,
+    "shoulder_w": 46,
+    "hip_w": 36,
+    "upper_arm": 62,
+    "forearm": 58,
+    "thigh": 74,
+    "shin": 76
+  },
+  "palette": {
+    "skin": [
+      126,
+      162,
+      212
+    ],
+    "skin_shadow": [
+      98,
+      130,
+      178
+    ],
+    "hair": [
+      38,
+      30,
+      28
+    ],
+    "shirt": [
+      44,
+      42,
+      42
+    ],
+    "jacket": [
+      62,
+      34,
+      114
+    ],
+    "pants": [
+      58,
+      42,
+      34
+    ],
+    "shoes": [
+      28,
+      24,
+      28
+    ],
+    "ink": [
+      20,
+      18,
+      18
+    ]
+  }
+}

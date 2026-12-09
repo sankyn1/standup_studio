@@ -304,12 +304,27 @@
 
     <div class="layout">
       <div class="steps">
+        <!-- Quick AI Auto-Import -->
+        <section class="card" aria-labelledby="h-mv0">
+          <div class="card-head">
+            <span class="num">AI</span>
+            <h2 id="h-mv0">One-click paste from ChatGPT / Claude / Gemini</h2>
+            <button type="button" class="btn small ghost" id="mvBtnPrompt">Copy AI Prompt</button>
+          </div>
+          <label class="field"><span>Paste the entire AI script here — characters, voices, locations, BGM, transitions &amp; all scenes build automatically</span>
+            <textarea id="mvImportText" rows="5" placeholder="TITLE: Morning Panic&#10;CAST:&#10;- Mic Bhai | Kokoro Adam | normal&#10;- Mic Didi | Kokoro Heart | normal&#10;=== SCENE 1: Home ===&#10;LOCATION: living_room&#10;BGM: quirky&#10;Mic Bhai: [smug] Hello!"></textarea></label>
+          <div class="cap-bar">
+            <button type="button" class="btn primary" id="mvBtnImport">Auto-build cast &amp; scenes</button>
+            <button type="button" class="btn small ghost" id="mvBtnSample">Or load 3-scene sample</button>
+          </div>
+          <p class="msg" id="mvImportMsg" role="alert" hidden></p>
+        </section>
+
         <!-- Step 1: Project & Cast -->
         <section class="card" aria-labelledby="h-mv1">
           <div class="card-head">
             <span class="num">1</span>
             <h2 id="h-mv1">Project, cast &amp; movie format</h2>
-            <button type="button" class="btn small ghost" id="mvBtnSample">Load 3-scene comedy sample</button>
           </div>
           <div class="mv-proj-bar">
             <label class="field"><span>Movie title</span>

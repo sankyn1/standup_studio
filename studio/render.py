@@ -11,6 +11,8 @@ from . import captions as C
 from . import rig as RIG
 from . import scenes as SC
 from . import sfx
+from . import vector_rig as VR
+from .vector_char import list_movie_characters, load_movie_character
 
 SEG_FRAMES = 90
 _R = None   # per-process renderer
@@ -48,6 +50,8 @@ class Renderer:
         self.cams = spec.get("cams")
         self.motions = spec.get("motions")
         self.gestures = spec.get("gestures")
+        self.actions = spec.get("actions") or self.gestures
+        self.facings = spec.get("facings")
         self.cinema_cam = bool(spec.get("cinema_cam", False))
         self.face_each_other = bool(spec.get("face_each_other", False))
         if self.cast_spec:
@@ -141,6 +145,60 @@ class Renderer:
         base, light, mid, fg = self._scene_layers[sc_name]
         return base + light * flick, mid, fg
 
+    def _render_vector_actor_frame(self, a, idx, prev_idx, is_spk, cur_e, t, cs, h, dh, bk_a, crowd, walk_dx, walk_dy, cur_sc, cx_override=None, th_override=None, dim=1.0):
+        # Determine facing yaw (motion travel direction -> explicit [facing:] -> default stage angle)
+        yaw = a.default_yaw
+        if abs(walk_dx) > 2.0:
+            mot = self.motions[idx] if (self.motions and idx < len(self.motions)) else ""
+            if mot == "enter_left" or mot == "exit_right":
+                yaw = 0.82
+            elif mot == "enter_right" or mot == "exit_left":
+                yaw = -0.82
+        elif is_spk and self.facings and idx < len(self.facings) and self.facings[idx]:
+            f_tag = self.facings[idx]
+            yaw = -0.62 if f_tag == "left" else (0.62 if f_tag == "right" else 0.0)
+
+        def _act_for(c_i, spk_flag):
+            explicit = self.actions[c_i] if (self.actions and c_i < len(self.actions)) else None
+            if spk_flag:
+                if abs(walk_dx) > 2.0:
+                    return "run" if explicit == "run" else "walk"
+                if explicit:
+                    return explicit
+                return "sit" if cur_sc == "cafe" else "talk"
+            if abs(walk_dx) > 2.0:
+                return "walk"
+            if crowd > 0.35 or (self.reactions and c_i < len(self.reactions) and self.reactions[c_i].get(a.cid) == "laughing"):
+                return "laugh_hard" if (a.phase % 2.0) < 1.0 else "clap"
+            return "sit" if cur_sc == "cafe" else "idle"
+
+        cur_act = _act_for(idx, is_spk)
+        prev_is_spk = bool(self.speakers and self.speakers[prev_idx] == a.cid)
+        prev_act = _act_for(prev_idx, prev_is_spk)
+        pose = VR.pose_at(cur_act, t, e=float(self.envs[min(len(self.envs) - 1, int(round(t * self.fps)))]) if is_spk else 0.0, facing=yaw, phase=a.phase)
+        if prev_act != cur_act and 0.0 <= (t - cs) < 0.25:
+            p0 = VR.pose_at(prev_act, t, e=0.0, facing=yaw, phase=a.phase)
+            pose = VR.blend_pose(p0, pose, _smoothstep((t - cs) / 0.25))
+
+        # Look toward active speaker or opposite listeners
+        look_x = 0.0
+        if self.cast_spec and self.speakers and not is_spk:
+            spk_actor = self.actors.get(self.speakers[idx])
+            if spk_actor:
+                look_x = _clamp((spk_actor.cx - a.cx) / max(1.0, self.W * 0.25), -1.0, 1.0)
+        elif abs(yaw) > 0.1:
+            look_x = 0.35 if yaw > 0 else -0.35
+
+        cx_draw = (cx_override if cx_override is not None else a.cx) + walk_dx
+        th_draw = th_override if th_override is not None else a.target_h
+        ground_y = a.bottom_y + walk_dy
+        layer = VR.render_vector_actor(
+            a.vector, self.W, self.H, cx_draw, ground_y, th_draw, pose,
+            expr=cur_e, mouth_h=(h if is_spk else 0.0), mouth_dh=(dh if is_spk else 0.0),
+            blink_m=bk_a, look_x=look_x, dim=dim,
+        )
+        return layer
+
     def _draw_bgra_layer(self, dst, layer):
         if layer is None:
             return dst
@@ -183,10 +241,40 @@ class Renderer:
         self.actor_order = []
         slots = self._stage_slots(len(self.cast_spec))
         fade_px = max(20, int(round(80 * self.res_scale)))
+        vec_ids = set(list_movie_characters())
         for idx, c in enumerate(self.cast_spec):
             cid = c["char"] if isinstance(c, dict) else c
-            ch = Character(cid)
             facing = c.get("facing") if isinstance(c, dict) else None
+            is_vec = (c.get("vector") if isinstance(c, dict) else False) or (cid in vec_ids)
+            if is_vec:
+                vs = load_movie_character(cid)
+                if self.layout == "cutaway":
+                    cx, bottom_y, target_h, back_tier = self.W * 0.5, self.H, self.H * 0.92, False
+                    def_yaw = 0.0
+                else:
+                    cx, bottom_y, target_h, back_tier = slots[idx]
+                    target_h = target_h * 0.94
+                    def_yaw = 0.44 if (self.face_each_other and cx < self.W * 0.45) else (-0.44 if (self.face_each_other and cx > self.W * 0.55) else 0.0)
+                if facing == "left":
+                    def_yaw = -0.58
+                elif facing == "right":
+                    def_yaw = 0.58
+                elif facing == "front":
+                    def_yaw = 0.0
+                rs = np.random.RandomState(17 + idx * 31)
+                blinks, tt = [], 0.9 + idx * 0.6
+                while tt < self.total:
+                    blinks.append(tt)
+                    tt += 2.2 + rs.rand() * 3.0
+                hp = (float(cx), float(bottom_y - target_h * 0.80))
+                self.actors[cid] = SimpleNamespace(
+                    cid=cid, vector=vs, target_h=float(target_h), default_yaw=def_yaw,
+                    head_pivot=hp, cx=float(cx), bottom_y=float(bottom_y),
+                    back_tier=back_tier, blinks=blinks, phase=idx * 1.7,
+                )
+                self.actor_order.append(cid)
+                continue
+            ch = Character(cid)
             if self.layout == "cutaway":
                 S, y_off, rgb, alp = ch.load_layers(self.W, self.H)
                 x_off = getattr(ch, "x_off", 0)
@@ -502,7 +590,7 @@ class Renderer:
         a = actor or self
         S, x_off, y_off = a.S, getattr(a, "x_off", 0), a.y_off
         flip_x = getattr(a, "flip_x", False)
-        src_w = getattr(a, "src_w", a.cfg["size"][0])
+        src_w = getattr(a, "src_w", None) or a.cfg.get("size", [rgb.shape[1]])[0]
         e = a.cfg["expressions"][name]
         if bk > 0.05 and h < 0.5 and e.get("blink", True) and len(e["eyes"]) == 2:
             sk = tuple(int(v) for v in e["skin"])
@@ -753,26 +841,33 @@ class Renderer:
                     cur_e = self.exprs[idx]
                     prev_e = self.exprs[prev_idx] if self.speakers[prev_idx] == active_spk else cur_e
                     bk_a = self._blink_at(t, a.blinks)
-                    chara = self.make_chara(cur_e, h, bk_a, actor=a, dh=dh)
-                    if prev_e != cur_e and 0 <= fcr < 1:
-                        f = fcr * fcr * (3 - 2 * fcr)
-                        chara = self.make_chara(prev_e, h, bk_a, actor=a, dh=dh) * (1 - f) + chara * f
-                    head, body = chara * a.HM, chara * (1 - a.HM)
-                    cur_g = self.gestures[idx] if (self.gestures and idx < len(self.gestures)) else "talk"
-                    Bm = rot_about(self.W * 0.5, self.H * 0.91, 0.5 * math.sin(t * 1.1),
-                                   2 * math.sin(t * 0.8) + walk_dx, 4 * e + walk_dy)
-                    if getattr(a, "rig", None) is not None:
-                        pose = RIG.gesture_pose(cur_g, t, e=e, walking=(abs(walk_dx) > 1.0), phase=a.phase)
-                        for wl, dim_l in a.rig.compose(head, Cam, Bm, pose, dim=1.0):
-                            frame = frame * (1 - wl[..., 3:4]) + wl[..., :3] * dim_l
+                    if getattr(a, "vector", None) is not None:
+                        wl = self._render_vector_actor_frame(
+                            a, idx, prev_idx, True, cur_e, t, cs, h, dh, bk_a, crowd, walk_dx, walk_dy,
+                            cur_sc, cx_override=self.W * 0.5, th_override=self.H * 0.92, dim=1.0,
+                        )
+                        frame = frame * (1 - wl[..., 3:4]) + wl[..., :3]
                     else:
-                        hr = 1.1 * math.sin(t * 1.9) + 2.0 * e * math.sin(t * 7.4)
-                        Hm = rot_about(a.head_pivot[0], a.head_pivot[1], hr, 3 * math.sin(t * 1.3), -6 * e)
-                        Mb, Mh = Cam @ Bm, Cam @ Bm @ Hm
-                        wb = cv2.warpAffine(body, Mb[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
-                        wh = cv2.warpAffine(head, Mh[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
-                        frame = frame * (1 - wb[..., 3:4]) + wb[..., :3]
-                        frame = frame * (1 - wh[..., 3:4]) + wh[..., :3]
+                        chara = self.make_chara(cur_e, h, bk_a, actor=a, dh=dh)
+                        if prev_e != cur_e and 0 <= fcr < 1:
+                            f = fcr * fcr * (3 - 2 * fcr)
+                            chara = self.make_chara(prev_e, h, bk_a, actor=a, dh=dh) * (1 - f) + chara * f
+                        head, body = chara * a.HM, chara * (1 - a.HM)
+                        cur_g = self.gestures[idx] if (self.gestures and idx < len(self.gestures)) else "talk"
+                        Bm = rot_about(self.W * 0.5, self.H * 0.91, 0.5 * math.sin(t * 1.1),
+                                       2 * math.sin(t * 0.8) + walk_dx, 4 * e + walk_dy)
+                        if getattr(a, "rig", None) is not None:
+                            pose = RIG.gesture_pose(cur_g, t, e=e, walking=(abs(walk_dx) > 1.0), phase=a.phase)
+                            for wl, dim_l in a.rig.compose(head, Cam, Bm, pose, dim=1.0):
+                                frame = frame * (1 - wl[..., 3:4]) + wl[..., :3] * dim_l
+                        else:
+                            hr = 1.1 * math.sin(t * 1.9) + 2.0 * e * math.sin(t * 7.4)
+                            Hm = rot_about(a.head_pivot[0], a.head_pivot[1], hr, 3 * math.sin(t * 1.3), -6 * e)
+                            Mb, Mh = Cam @ Bm, Cam @ Bm @ Hm
+                            wb = cv2.warpAffine(body, Mb[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
+                            wh = cv2.warpAffine(head, Mh[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
+                            frame = frame * (1 - wb[..., 3:4]) + wb[..., :3]
+                            frame = frame * (1 - wh[..., 3:4]) + wh[..., :3]
             else:
                 # Side-by-side stage: always draw back tier before front tier, active speaker on top within tier
                 draw_list = sorted(self.actor_order, key=lambda cid: (not self.actors[cid].back_tier, cid == active_spk))
@@ -790,11 +885,18 @@ class Renderer:
                     cur_e = self.exprs[idx] if cid == active_spk else self.reactions[idx].get(cid, "deadpan")
                     prev_e = (self.exprs[prev_idx] if cid == self.speakers[prev_idx]
                               else self.reactions[prev_idx].get(cid, "deadpan"))
+                    bk_a = self._blink_at(t, a.blinks)
+                    if getattr(a, "vector", None) is not None:
+                        wl = self._render_vector_actor_frame(
+                            a, idx, prev_idx, is_spk, cur_e, t, cs, h, dh, bk_a, crowd, walk_dx, walk_dy,
+                            cur_sc, dim=(1.0 if is_spk else 0.90),
+                        )
+                        frame = frame * (1 - wl[..., 3:4]) + wl[..., :3]
+                        continue
                     if cur_e not in a.RGB:
                         cur_e = next(iter(a.RGB))
                     if prev_e not in a.RGB:
                         prev_e = cur_e
-                    bk_a = self._blink_at(t, a.blinks)
                     chara = self.make_chara(cur_e, h if is_spk else 0.0, bk_a, actor=a, dh=dh if is_spk else 0.0)
                     if prev_e != cur_e and 0 <= fcr < 1:
                         f = fcr * fcr * (3 - 2 * fcr)
@@ -1004,7 +1106,16 @@ def render_video(audio_path, chunks, timing, char_name, out_path, *, tail=2.4, e
         chunk_speakers = None
         if cast:
             from .dialogue import CAST_COLORS
-            name_by_id = {c["char"]: (c.get("name") or Character(c["char"]).name) for c in cast}
+            vec_ids = set(list_movie_characters())
+            name_by_id = {}
+            for c in cast:
+                cid = c["char"]
+                if c.get("name"):
+                    name_by_id[cid] = c["name"]
+                elif c.get("vector") or cid in vec_ids:
+                    name_by_id[cid] = load_movie_character(cid)["name"]
+                else:
+                    name_by_id[cid] = Character(cid).name
             col_by_id = {c["char"]: c.get("color") or CAST_COLORS[i % len(CAST_COLORS)] for i, c in enumerate(cast)}
             chunk_speakers = [(name_by_id.get(c["speaker"], c["speaker"]), col_by_id.get(c["speaker"], "#ff4fa3")) for c in chunks]
         C.render_images(
@@ -1029,7 +1140,9 @@ def render_video(audio_path, chunks, timing, char_name, out_path, *, tail=2.4, e
                 "reactions": [c.get("reactions", {}) for c in chunks] if cast else None,
                 "cams": [c.get("cam") for c in chunks],
                 "motions": [c.get("motion") for c in chunks],
-                "gestures": [c.get("gesture") for c in chunks]}
+                "gestures": [c.get("gesture") for c in chunks],
+                "actions": [c.get("action") or c.get("gesture") for c in chunks],
+                "facings": [c.get("facing") for c in chunks]}
         last = n_frames_total if preview_seconds is None else min(n_frames_total, int(preview_seconds * fps))
         seg_len = max(60, fps * 3)
         ff = A.ffmpeg_exe()

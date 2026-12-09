@@ -2,7 +2,7 @@
 import json, os, re, shutil, socket, subprocess, threading, time, uuid, webbrowser
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -14,6 +14,9 @@ from studio.maker_api import make_router
 from studio.pipeline import analyze, speak, speak_dialogue
 from studio.render import render_video
 from studio import movie as MV
+from studio.movie_parse import AI_MOVIE_PROMPT, parse_movie_script
+from studio.vector_char import list_movie_characters, load_movie_character
+from studio.vector_rig import pose_at, render_vector_actor
 from studio import tts
 
 WEB_DIR = os.path.join(ROOT, "web")
@@ -416,6 +419,59 @@ def movie_projects():
     return {"projects": MV.list_projects()}
 
 
+@app.get("/api/movie/characters")
+def movie_characters():
+    chars = []
+    for cid in list_movie_characters():
+        vs = load_movie_character(cid)
+        chars.append({
+            "id": cid,
+            "name": vs["name"],
+            "vector": True,
+            "thumb": f"/api/movie/characters/{cid}/thumb",
+        })
+    return {"characters": chars}
+
+
+@app.get("/api/movie/characters/{cid}/thumb")
+def movie_character_thumb(cid: str):
+    if cid not in set(list_movie_characters()):
+        raise HTTPException(404, "Movie character not found.")
+    import io
+    import numpy as np
+    from PIL import Image
+    vs = load_movie_character(cid)
+    pose = pose_at("wave", 0.35, e=0.3, facing=0.25)
+    layer = render_vector_actor(vs, 220, 260, 110, 250, 230, pose, expr="smirk", mouth_h=0.0, blink_m=0.0, look_x=0.2)
+    rgba = np.zeros((260, 220, 4), dtype=np.uint8)
+    al = np.clip(layer[..., 3], 0.0, 1.0)
+    nz = al > 0.01
+    rgb = np.zeros((260, 220, 3), dtype=np.float32)
+    rgb[nz] = layer[nz, 2::-1] / al[nz, None]
+    rgba[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
+    rgba[..., 3] = np.clip(al * 255.0, 0, 255).astype(np.uint8)
+    buf = io.BytesIO()
+    Image.fromarray(rgba, "RGBA").save(buf, format="PNG")
+    return Response(content=buf.getvalue(), media_type="image/png")
+
+
+class MovieImportRequest(BaseModel):
+    script: str = ""
+
+
+@app.get("/api/movie/prompt")
+def movie_ai_prompt():
+    return {"prompt": AI_MOVIE_PROMPT}
+
+
+@app.post("/api/movie/import")
+def movie_import_script(req: MovieImportRequest):
+    try:
+        return parse_movie_script(req.script)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
 @app.get("/api/movie/projects/{pid}")
 def get_movie_project(pid: str):
     try:
@@ -443,7 +499,10 @@ def _run_movie_job(job, proj_dict, draft, workers):
                     workers=workers,
                     progress=lambda f, m="": job.update(progress=float(f), message=m),
                 )
-            char_label = " & ".join(Character(c["char"]).name for c in proj_dict["cast"])
+            char_label = " & ".join(
+                (load_movie_character(c["char"])["name"] if c["char"] in set(list_movie_characters()) else Character(c["char"]).name)
+                for c in proj_dict["cast"]
+            )
             meta = {"character": char_label, "preview": draft, "title": job["title"]}
             with open(os.path.splitext(out)[0] + ".json", "w", encoding="utf-8") as f:
                 json.dump(meta, f, ensure_ascii=False)
@@ -456,8 +515,10 @@ def _run_movie_job(job, proj_dict, draft, workers):
 def render_movie_api(proj: MovieProjectModel):
     if len(proj.cast) < 2 or len(proj.cast) > 4:
         raise HTTPException(400, "Pick between 2 and 4 characters for your movie.")
+    vec_ids = set(list_movie_characters())
     for c in proj.cast:
-        _character(c.char)
+        if c.char not in vec_ids:
+            _character(c.char)
     if not any((s.script or "").strip() for s in proj.scenes):
         raise HTTPException(400, "Add dialogue text to at least one scene.")
     proj_dict = MV.save_project(proj.model_dump())

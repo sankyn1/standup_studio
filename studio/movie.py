@@ -9,11 +9,12 @@ import tempfile
 
 from . import audio as A
 from .character import Character
-from .config import OUT_DIR, ROOT
+from .config import OUT_DIR, ROOT, load_tag_map
 from .dialogue import parse_dialogue
-from .config import load_tag_map
+from .expressions import NAMES as EXPR_NAMES
 from .render import render_video
 from . import tts
+from .vector_char import list_movie_characters, load_movie_character
 
 PROJECT_DIR = os.path.join(ROOT, "projects")
 SCENE_CACHE_DIR = os.path.join(ROOT, "drafts", "scene_cache")
@@ -88,13 +89,19 @@ def render_movie(project, out_path, *, draft=False, workers=None, progress=None,
         raise ValueError("Select between 2 and 4 characters in your movie cast.")
 
     tag_map = load_tag_map()
+    vec_ids = set(list_movie_characters())
     speakers_by_char = {}
     cast_enriched = []
     for c in cast_cfg:
         cid = c["char"]
-        ch = Character(cid)
+        is_vec = bool(c.get("vector")) or cid in vec_ids
         speakers_by_char[cid] = tts.speaker(c["voice"], c.get("speed", "normal"))
-        cast_enriched.append({"char": cid, "name": ch.name, "expressions": ch.names()})
+        if is_vec:
+            vs = load_movie_character(cid)
+            cast_enriched.append({"char": cid, "name": vs["name"], "expressions": list(EXPR_NAMES), "vector": True})
+        else:
+            ch = Character(cid)
+            cast_enriched.append({"char": cid, "name": ch.name, "expressions": ch.names(), "vector": False})
 
     aspect = project.get("aspect", "16:9")
     quality = "draft" if draft else ("draft" if project.get("quality") == "draft" else "hd")
@@ -197,7 +204,7 @@ def render_movie(project, out_path, *, draft=False, workers=None, progress=None,
                 watermark_handle=wm_handle,
                 watermark_pos=wm_pos,
                 watermark_opacity=wm_op,
-                cast=[{"char": c["char"]} for c in cast_cfg],
+                cast=[{"char": c["char"], "vector": bool(c.get("vector") or c["char"] in vec_ids)} for c in cast_cfg],
                 layout=sc.get("layout") or "stage",
                 progress=_sc_prog,
             )

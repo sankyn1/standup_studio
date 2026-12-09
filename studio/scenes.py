@@ -76,8 +76,8 @@ def build_scene(scene_name, rw, rh):
 
         # Coffee table top in foreground
         fg_u8 = np.zeros((rh, rw, 4), np.uint8)
-        _round_box(fg_u8, 0.24 * rw, 0.87 * rh, 0.76 * rw, 0.99 * rh, 14 * sx, (34, 48, 72, 255))
-        _round_box(fg_u8, 0.44 * rw, 0.84 * rh, 0.54 * rw, 0.88 * rh, 6 * sx, (220, 224, 232, 255))
+        _round_box(fg_u8, 0.24 * rw, 0.91 * rh, 0.76 * rw, rh, 14 * sx, (34, 48, 72, 255))
+        _round_box(fg_u8, 0.44 * rw, 0.895 * rh, 0.54 * rw, 0.92 * rh, 6 * sx, (220, 224, 232, 255))
         fg = fg_u8.astype(np.float32)
         fg[..., 3] /= 255.0
         fg[..., :3] *= fg[..., 3:4]

@@ -1,0 +1,61 @@
+{
+  "id": "kabir",
+  "name": "Kabir",
+  "style": "human",
+  "hair_style": "spiky_quiff",
+  "outfit": "hoodie_jacket",
+  "height_scale": 1.0,
+  "proportions": {
+    "head_rx": 46,
+    "head_ry": 52,
+    "torso_h": 144,
+    "shoulder_w": 50,
+    "hip_w": 35,
+    "upper_arm": 65,
+    "forearm": 62,
+    "thigh": 78,
+    "shin": 78
+  },
+  "palette": {
+    "skin": [
+      140,
+      182,
+      232
+    ],
+    "skin_shadow": [
+      110,
+      146,
+      198
+    ],
+    "hair": [
+      32,
+      26,
+      36
+    ],
+    "shirt": [
+      238,
+      238,
+      242
+    ],
+    "jacket": [
+      98,
+      52,
+      34
+    ],
+    "pants": [
+      54,
+      42,
+      36
+    ],
+    "shoes": [
+      220,
+      224,
+      230
+    ],
+    "ink": [
+      20,
+      18,
+      18
+    ]
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "id": "vikram",
+  "name": "Vikram",
+  "style": "human",
+  "hair_style": "short_fade",
+  "outfit": "blazer_tee",
+  "beard": true,
+  "height_scale": 1.02,
+  "proportions": {
+    "head_rx": 48,
+    "head_ry": 54,
+    "torso_h": 146,
+    "shoulder_w": 52,
+    "hip_w": 36,
+    "upper_arm": 66,
+    "forearm": 62,
+    "thigh": 78,
+    "shin": 78
+  },
+  "palette": {
+    "skin": [
+      146,
+      178,
+      224
+    ],
+    "skin_shadow": [
+      114,
+      144,
+      192
+    ],
+    "hair": [
+      34,
+      30,
+      32
+    ],
+    "shirt": [
+      58,
+      54,
+      52
+    ],
+    "jacket": [
+      36,
+      36,
+      38
+    ],
+    "pants": [
+      44,
+      40,
+      38
+    ],
+    "shoes": [
+      24,
+      22,
+      24
+    ],
+    "ink": [
+      20,
+      18,
+      18
+    ]
+  }
+}

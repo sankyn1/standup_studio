@@ -2,20 +2,22 @@
 import re
 
 from .character import Character
-from .expressions import resolve
+from .expressions import NAMES as EXPR_NAMES, resolve
 from .script_parse import parse_script
+from .vector_char import list_movie_characters, load_movie_character
 
 CAST_COLORS = ["#ff4fa3", "#3dd7ff", "#ffb84d", "#3ddc97"]
 _PREFIX_RE = re.compile(r"^\s*([A-Za-z0-9_ .-]{1,40}):\s*(.*)$")
-_CUE_RE = re.compile(r"\[(cam|enter|exit|scene|bgm|sfx|transition|gesture)\s*:\s*([A-Za-z0-9_-]+)\]", re.IGNORECASE)
+_CUE_RE = re.compile(r"\[(cam|enter|exit|scene|bgm|sfx|transition|gesture|action|facing)\s*:\s*([A-Za-z0-9_-]+)\]", re.IGNORECASE)
 _VALID_CAMS = {"wide", "closeup", "twoshot", "pan_left", "pan_right", "shake", "cut"}
 _VALID_DIRS = {"left", "right"}
+_VALID_FACINGS = {"left", "right", "front"}
 _VALID_SCENES = {"stage", "living_room", "office", "cafe", "street", "phone_call"}
 _VALID_TRANSITIONS = {"crossfade", "fade_black", "whip_pan", "cut"}
 
 
 def extract_cues(text):
-    """Strip inline `[cam/enter/exit/scene/bgm/sfx/transition/gesture: ...]` directives from text."""
+    """Strip inline `[cam/enter/exit/scene/bgm/sfx/transition/action/facing: ...]` directives."""
     cues = {}
 
     def _collect(m):
@@ -33,8 +35,11 @@ def extract_cues(text):
             cues["bgm"] = val
         elif kind == "sfx":
             cues.setdefault("sfx", []).append(val)
-        elif kind == "gesture":
+        elif kind in ("gesture", "action"):
             cues["gesture"] = val
+            cues["action"] = val
+        elif kind == "facing" and val in _VALID_FACINGS:
+            cues["facing"] = val
         return ""
 
     cleaned = re.sub(r" {2,}", " ", _CUE_RE.sub(_collect, text or "")).strip()
@@ -84,12 +89,18 @@ def parse_dialogue(script_text, cast, tag_map, max_chars=46, breaks=True):
     if len(set(cast_ids)) != len(cast_ids):
         raise ValueError("Each slot in the cast must be a different character.")
 
+    vec_ids = set(list_movie_characters())
     valid_by_char = {}
     aliases = {}
     for idx, c in enumerate(cast):
         cid = c["char"]
-        exprs = set(c["expressions"]) if c.get("expressions") else set(Character(cid).names())
-        name = c.get("name") or Character(cid).name
+        if c.get("vector") or cid in vec_ids:
+            vspec = load_movie_character(cid)
+            exprs = set(c.get("expressions") or EXPR_NAMES)
+            name = c.get("name") or vspec["name"]
+        else:
+            exprs = set(c["expressions"]) if c.get("expressions") else set(Character(cid).names())
+            name = c.get("name") or Character(cid).name
         valid_by_char[cid] = exprs
         aliases[_norm(cid)] = cid
         aliases[_norm(name)] = cid
@@ -126,7 +137,7 @@ def parse_dialogue(script_text, cast, tag_map, max_chars=46, breaks=True):
         for ci, ch in enumerate(parsed):
             ch["speaker"] = speaker
             ch["reactions"] = infer_reactions(ch["expr"], ch["text"], listeners, valid_by_char, turn_idx + ci)
-            for key in ("cam", "scene", "bgm", "transition", "gesture"):
+            for key in ("cam", "scene", "bgm", "transition", "gesture", "action", "facing"):
                 if cues.get(key):
                     ch[key] = cues[key]
             if cues.get("motion") and ci == 0:

@@ -27,31 +27,42 @@
     ["Close-Up", "[cam: closeup] "],
     ["Wide", "[cam: wide] "],
     ["Shake", "[cam: shake] "],
+    ["Walk", "[action: walk] "],
+    ["Run", "[action: run] "],
+    ["Clap", "[action: clap] "],
+    ["Wave", "[action: wave] "],
+    ["Point", "[action: point] "],
+    ["Dance", "[action: dance] "],
+    ["Sit", "[action: sit] "],
+    ["Jump", "[action: jump] "],
+    ["Shrug", "[action: shrug] "],
     ["Walk In L", "[enter: left] "],
     ["Walk In R", "[enter: right] "],
-    ["Point", "[gesture: point] "],
-    ["Shrug", "[gesture: shrug] "],
     ["Ping SFX", "[sfx: ping] "],
     ["Phone Ring", "[sfx: phone_ring] "],
     ["Door Slam", "[sfx: door_slam] "],
-    ["Vine Boom", "[sfx: vine_boom] "],
-    ["Crickets", "[sfx: crickets] "],
+    ["Boom", "[sfx: vine_boom] "],
   ];
 
   const mv = {
     id: "",
+    chars: [],
     selected: [],
     byChar: {},
     scenes: [],
     job: null,
   };
 
-  const charById = (id) => state.characters.find((c) => c.id === id);
+  const charById = (id) => mv.chars.find((c) => c.id === id) || state.characters.find((c) => c.id === id);
 
   function defaultEnVoice(charId, idx) {
     const voices = state.voices || [];
     if (!voices.length) return "";
     const pref = {
+      vikram: ["kokoro:am_adam", "kokoro:am_michael"],
+      meera: ["kokoro:af_heart", "kokoro:af_bella"],
+      kabir: ["kokoro:am_puck", "kokoro:am_adam"],
+      chintu: ["kokoro:bm_george", "kokoro:am_michael"],
       mic_bhai: ["kokoro:am_adam", "kokoro:am_michael"],
       mic_didi: ["kokoro:af_heart", "kokoro:af_bella"],
       new_character: ["kokoro:am_puck", "kokoro:am_adam"],
@@ -64,7 +75,7 @@
   }
 
   function ensureCastDefaults() {
-    const chars = state.characters || [];
+    const chars = mv.chars.length ? mv.chars : (state.characters || []);
     if (mv.selected.length < 2 && chars.length) {
       mv.selected = chars.slice(0, Math.min(4, chars.length)).map((c) => c.id);
     }
@@ -90,7 +101,7 @@
   function renderCast() {
     const grid = $("mvCastGrid");
     if (!grid) return;
-    const chars = state.characters || [];
+    const chars = mv.chars.length ? mv.chars : (state.characters || []);
     const voices = state.voices || [];
 
     grid.replaceChildren(
@@ -139,6 +150,7 @@
         sSel.value = cfg.speed;
         sSel.addEventListener("change", () => { mv.byChar[c.id].speed = sSel.value; });
 
+        const thumbSrc = c.thumb || imageUrl(c.id, c.expressions?.[0] || "deadpan");
         return el(
           "div",
           { className: `conv-card${on ? " on" : ""}` },
@@ -146,12 +158,12 @@
             "label",
             { className: "conv-card-head" },
             cb,
-            el("img", { src: imageUrl(c.id, c.expressions[0]), alt: "" }),
+            el("img", { src: thumbSrc, alt: "" }),
             el(
               "div",
               { className: "conv-card-title" },
               el("strong", {}, el("span", { className: "conv-dot", style: `background:${dotColor}` }), c.name),
-              el("small", { textContent: on ? `Cast ${idx + 1}` : "Available" })
+              el("small", { textContent: on ? `Vector Actor ${idx + 1}` : "2D Vector" })
             )
           ),
           el("div", { className: "conv-card-controls" }, vSel, sSel)
@@ -273,12 +285,12 @@
 
   function loadSampleMovie() {
     const names = mv.selected.map((id) => charById(id)?.name || id);
-    const n0 = names[0] || "Mic Bhai";
-    const n1 = names[1] || "Mic Didi";
+    const n0 = names[0] || "Vikram";
+    const n1 = names[1] || "Meera";
     const n2 = names[2] || n0;
     const n3 = names[3] || n1;
 
-    $("mvTitle").value = "Standup vs Reality Episode";
+    $("mvTitle").value = "Friday Office Escape Episode";
     mv.scenes = [
       {
         name: "Scene 1 — Morning Panic",
@@ -289,9 +301,9 @@
         bgm_volume: 0.22,
         sfx_volume: 0.45,
         script: [
-          `${n0}: [smug] [sfx: phone_ring] Guys, fifteen missed calls from mom before breakfast.`,
-          `${n1}: [shock] [cam: closeup] Did you finally tell her comedy is your career?`,
-          `${n2}: [laugh] Wait... nobody in this room is brave enough for that phone call!`,
+          `${n0}: [smug] [action: phone_hold] [sfx: phone_ring] Guys, fifteen missed calls from mom before breakfast.`,
+          `${n1}: [shock] [action: jump] [cam: closeup] Wait... did you tell her comedy is your career?`,
+          `${n2}: [laugh] [action: laugh_hard] Nobody in this house is brave enough for that call!`,
         ].join("\n"),
       },
       {
@@ -303,22 +315,22 @@
         bgm_volume: 0.22,
         sfx_volume: 0.48,
         script: [
-          `${n3}: [enter: right] [sfx: door_slam] Emergency! The manager saw our comedy reel on his laptop.`,
-          `${n0}: [shock] [cam: shake] Wait what? I told him it was a team building workshop!`,
-          `${n1}: [teasing] [sfx: crickets] Good luck explaining why he is the punchline.`,
+          `${n3}: [enter: right] [action: run] [sfx: door_slam] Emergency! The manager saw our comedy video on his laptop!`,
+          `${n0}: [shock] [action: facepalm] [cam: shake] Wait what? I told him it was a serious workshop!`,
+          `${n1}: [teasing] [action: point] [sfx: crickets] Good luck explaining why he is the punchline.`,
         ].join("\n"),
       },
       {
-        name: "Scene 3 — Friday Night Stage",
-        location: "stage",
+        name: "Scene 3 — Friday Celebration",
+        location: "cafe",
         transition: "whip_pan",
         bgm: "upbeat",
         layout: "stage",
-        bgm_volume: 0.18,
+        bgm_volume: 0.20,
         sfx_volume: 0.48,
         script: [
-          `${n0}: [excited] [cam: wide] Turns out the manager bought front row tickets tonight!`,
-          `${n1}: [laugh] [cam: closeup] Even our tough critics cannot resist a good punchline!`,
+          `${n0}: [excited] [action: clap] Turns out he loved the joke and bought us coffee!`,
+          `${n2}: [laugh] [action: dance] [cam: closeup] Even our tough critics cannot stop cheering!`,
         ].join("\n"),
       },
     ];
@@ -473,7 +485,61 @@
     }
   }
 
+  async function copyMoviePrompt() {
+    say("mvImportMsg", "");
+    try {
+      const { prompt } = await api("/api/movie/prompt");
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(prompt);
+        say("mvImportMsg", "Copied AI Movie Prompt! Paste it into ChatGPT/Claude/Gemini with your topic, then paste the result back here.", true);
+      } else {
+        $("mvImportText").value = prompt;
+        $("mvImportText").select();
+        say("mvImportMsg", "Prompt placed in the box above (press Ctrl+C to copy).", true);
+      }
+    } catch (e) {
+      say("mvImportMsg", e.message);
+    }
+  }
+
+  async function autoImportScript() {
+    say("mvImportMsg", "");
+    const raw = $("mvImportText").value.trim();
+    if (!raw) {
+      say("mvImportMsg", "Paste a formatted AI script first (click 'Copy AI Prompt' to get the template).");
+      return;
+    }
+    try {
+      const data = await api("/api/movie/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ script: raw }),
+      });
+      mv.id = "";
+      $("mvTitle").value = data.title || "My Comedy Episode";
+      if (data.aspect) $("mvAspect").value = data.aspect;
+      if (data.subtitle_style) $("mvSubStyle").value = data.subtitle_style;
+      if (typeof data.end_text === "string") $("mvEndText").value = data.end_text;
+      $("mvStageBox").classList.toggle("wide", $("mvAspect").value === "16:9");
+
+      mv.selected = (data.cast || []).map((c) => c.char).filter((id) => charById(id));
+      (data.cast || []).forEach((c) => {
+        if (charById(c.char)) mv.byChar[c.char] = { voice: c.voice, speed: c.speed || "normal" };
+      });
+      ensureCastDefaults();
+      mv.scenes = data.scenes || [];
+      renderCast();
+      renderScenes();
+      const warn = (data.warnings || []).join(" ");
+      say("mvImportMsg", `Built ${mv.scenes.length} scene(s) and assigned ${mv.selected.length} cast voices automatically! ${warn}`.trim(), true);
+    } catch (e) {
+      say("mvImportMsg", e.message);
+    }
+  }
+
   function wire() {
+    $("mvBtnPrompt")?.addEventListener("click", copyMoviePrompt);
+    $("mvBtnImport")?.addEventListener("click", autoImportScript);
     $("mvBtnAddScene")?.addEventListener("click", () => {
       mv.scenes.push({
         name: `Scene ${mv.scenes.length + 1}`,
@@ -496,7 +562,11 @@
       $("mvStageBox").classList.toggle("wide", $("mvAspect").value === "16:9");
     });
 
-    document.addEventListener("config-ready", () => {
+    document.addEventListener("config-ready", async () => {
+      try {
+        const res = await api("/api/movie/characters");
+        mv.chars = res.characters || [];
+      } catch { mv.chars = []; }
       ensureCastDefaults();
       renderCast();
       renderScenes();

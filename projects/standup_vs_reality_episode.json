@@ -1,0 +1,74 @@
+{
+  "id": "standup_vs_reality_episode",
+  "title": "Standup vs Reality Episode",
+  "cast": [
+    {
+      "char": "mic_bhai",
+      "voice": "kokoro:am_adam",
+      "speed": "normal"
+    },
+    {
+      "char": "mic_didi",
+      "voice": "kokoro:af_heart",
+      "speed": "normal"
+    },
+    {
+      "char": "new_character",
+      "voice": "kokoro:am_puck",
+      "speed": "normal"
+    },
+    {
+      "char": "stick_bhai",
+      "voice": "kokoro:bm_george",
+      "speed": "normal"
+    }
+  ],
+  "scenes": [
+    {
+      "name": "Scene 1 — Morning Panic",
+      "location": "living_room",
+      "transition": "crossfade",
+      "bgm": "quirky",
+      "bgm_volume": 0.22,
+      "sfx_volume": 0.45,
+      "layout": "stage",
+      "script": "Mic Bhai: [smug] [sfx: phone_ring] Guys, fifteen missed calls from mom before breakfast.\nMic Didi: [shock] [cam: closeup] Did you finally tell her comedy is your career?\nAryan: [laugh] Wait... nobody in this room is brave enough for that phone call!"
+    },
+    {
+      "name": "Scene 2 — Office Rescue",
+      "location": "office",
+      "transition": "fade_black",
+      "bgm": "tense",
+      "bgm_volume": 0.22,
+      "sfx_volume": 0.48,
+      "layout": "stage",
+      "script": "Stick Bhai: [enter: right] [sfx: door_slam] Emergency! The manager saw our comedy reel on his laptop.\nMic Bhai: [shock] [cam: shake] Wait what? I told him it was a team building workshop!\nMic Didi: [teasing] [sfx: crickets] Good luck explaining why he is the punchline."
+    },
+    {
+      "name": "Scene 3 — Friday Night Stage",
+      "location": "stage",
+      "transition": "whip_pan",
+      "bgm": "upbeat",
+      "bgm_volume": 0.18,
+      "sfx_volume": 0.48,
+      "layout": "stage",
+      "script": "Mic Bhai: [excited] [cam: wide] Turns out the manager bought front row tickets tonight!\nMic Didi: [laugh] [cam: closeup] Even our tough critics cannot resist a good punchline!"
+    }
+  ],
+  "aspect": "16:9",
+  "quality": "draft",
+  "fps": 60,
+  "subtitle_style": "cinema",
+  "cinema_cam": true,
+  "face_each_other": true,
+  "max_chars": 52,
+  "workers": 5,
+  "draft": true,
+  "sign": "",
+  "end_text": "Subscribe @micd.own for Part 2!",
+  "watermark_on": true,
+  "watermark_name": "Mic Down",
+  "watermark_handle": "@micd.own",
+  "watermark_pos": "center-top",
+  "watermark_opacity": 0.8
+}

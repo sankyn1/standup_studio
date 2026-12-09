@@ -571,6 +571,146 @@ class DialogueTests(unittest.TestCase):
                 self.assertTrue(os.path.isfile(out2))
                 self.assertTrue(any("scene cache" in m.lower() for m in msgs2))
 
+    def test_movie_script_auto_import(self):
+        from studio.movie_parse import parse_movie_script
+
+        raw = """```text
+TITLE: Sick Leave Gone Wrong
+ASPECT: 16:9
+SUBTITLES: cinema
+END: Subscribe @micd.own!
+
+CAST:
+- Mic Bhai | Kokoro Adam | fast
+- Mic Didi | Kokoro Heart | normal
+- Aryan | Kokoro Puck | normal
+
+=== SCENE 1: Morning Excuse ===
+LOCATION: Living Room
+TRANSITION: crossfade
+BGM: Quirky Comedy
+LAYOUT: stage
+Mic Bhai: [smug] I called in sick today!
+Mic Didi: [shock] Bro, the boss saw your cafe selfie!
+
+=== SCENE 2: Caught Red Handed ===
+LOCATION: Office Desk
+TRANSITION: fade to black
+BGM: Tense
+LAYOUT: cutaway
+Aryan: [laugh] Even the intern knows you are lying!
+```"""
+        parsed = parse_movie_script(raw)
+        self.assertEqual(parsed["title"], "Sick Leave Gone Wrong")
+        self.assertEqual(parsed["aspect"], "16:9")
+        self.assertEqual(parsed["subtitle_style"], "cinema")
+        self.assertEqual([c["char"] for c in parsed["cast"]], ["mic_bhai", "mic_didi", "new_character"])
+        self.assertEqual([c["voice"] for c in parsed["cast"]], ["kokoro:am_adam", "kokoro:af_heart", "kokoro:am_puck"])
+        self.assertEqual(parsed["cast"][0]["speed"], "fast")
+        self.assertEqual(len(parsed["scenes"]), 2)
+        self.assertEqual(parsed["scenes"][0]["location"], "living_room")
+        self.assertEqual(parsed["scenes"][0]["bgm"], "quirky")
+        self.assertEqual(parsed["scenes"][1]["location"], "office")
+        self.assertEqual(parsed["scenes"][1]["transition"], "fade_black")
+        self.assertEqual(parsed["scenes"][1]["bgm"], "tense")
+        self.assertEqual(parsed["scenes"][1]["layout"], "cutaway")
+
+        # Fallback auto-detection without explicit CAST block
+        hindi_raw = """=== SCENE 1 ===
+LOCATION: Cafe
+Mic Bhai: [smug] आज कॉफ़ी मेरी तरफ से है!
+Stick Bhai: [shock] सच में भाई?"""
+        p2 = parse_movie_script(hindi_raw)
+        self.assertEqual([c["char"] for c in p2["cast"]], ["mic_bhai", "stick_bhai"])
+        self.assertTrue(p2["cast"][0]["voice"].startswith("kokoro:h"))
+
+        # API route check
+        client = TestClient(web_app.app)
+        res = client.post("/api/movie/import", json={"script": raw})
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["scenes"][0]["location"], "living_room")
+        pr = client.get("/api/movie/prompt")
+        self.assertEqual(pr.status_code, 200)
+        self.assertIn("REQUIRED OUTPUT FORMAT", pr.json()["prompt"])
+
+    def test_vector_movie_characters_and_actions(self):
+        from studio.vector_char import list_movie_characters, load_movie_character
+        from studio import vector_rig as VR
+
+        ids = list_movie_characters()
+        self.assertEqual(set(ids), {"vikram", "meera", "kabir", "chintu"})
+        vs = load_movie_character("kabir")
+
+        # Verify distinct open action poses (idle vs walk vs run vs clap vs point)
+        p_idle = VR.pose_at("idle", 0.5)
+        p_run = VR.pose_at("run", 0.5, facing=-0.8)
+        p_clap = VR.pose_at("clap", 0.5)
+        p_point = VR.pose_at("point", 0.5, facing=0.5)
+        self.assertGreater(abs(p_run["torso_deg"]), 10.0)
+        self.assertGreater(p_clap["l_elbow"], 60.0)
+        self.assertGreater(p_point["r_shldr"], 70.0)
+
+        # Verify Movie API serves vector chars and thumbnails cleanly
+        client = TestClient(web_app.app)
+        mc = client.get("/api/movie/characters")
+        self.assertEqual(mc.status_code, 200)
+        self.assertEqual(len(mc.json()["characters"]), 4)
+        th = client.get("/api/movie/characters/vikram/thumb")
+        self.assertEqual(th.status_code, 200)
+        self.assertEqual(th.headers["content-type"], "image/png")
+
+        # Render vector cast with [action:] and [facing:] cues across scenes
+        tag_map = load_tag_map()
+        cast = [{"char": c, "vector": True} for c in ids]
+        script = (
+            "Vikram: [smug] [scene: street] [action: point] Look!\n"
+            "Kabir: [shock] [scene: street] [enter: right] [action: run] Running!\n"
+            "Meera: [laugh] [scene: office] [action: clap] Awesome!"
+        )
+        chunks = dialogue.parse_dialogue(script, cast, tag_map, max_chars=46)
+        self.assertEqual(chunks[0]["action"], "point")
+        self.assertEqual(chunks[1]["action"], "run")
+        self.assertEqual(chunks[2]["action"], "clap")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            wav = os.path.join(tmp, "v.wav")
+            _write_tone_wav(wav, dur=3.5)
+            x = A.decode_mono16k(wav)
+            ev = A.envelope(x, 30, 120, 3.5)
+            env_path = os.path.join(tmp, "env.npz")
+            np.savez(env_path, env=ev, hopen=ev * 0.7, envs=ev)
+            caps_dir = os.path.join(tmp, "caps")
+            C.render_images(caps_dir, [c["text"] for c in chunks], "", "", "", subtitle_style="cinema")
+            spec = {
+                "char": "vikram",
+                "cast": cast,
+                "layout": "stage",
+                "caps_dir": caps_dir,
+                "timing": [[0.0, 1.2], [1.2, 2.4], [2.4, 3.5]],
+                "exprs": [c["expr"] for c in chunks],
+                "speakers": [c["speaker"] for c in chunks],
+                "reactions": [c["reactions"] for c in chunks],
+                "scenes": [c["scene"] for c in chunks],
+                "motions": [c.get("motion") for c in chunks],
+                "actions": [c.get("action") for c in chunks],
+                "face_each_other": True,
+                "n_chunks": 3,
+                "dur": 3.5,
+                "total": 3.8,
+                "env_path": env_path,
+                "caption_y": 540,
+                "width": 1280,
+                "height": 720,
+                "stage_fx": False,
+            }
+            r = render.Renderer(spec)
+            f0 = r.frame(10)
+            f1 = r.frame(45)
+            f2 = r.frame(85)
+            self.assertEqual(f0.shape, (720, 1280, 3))
+            self.assertGreater(float(np.abs(f1.astype(np.float32) - f0.astype(np.float32)).mean()), 4.0)
+            self.assertGreater(float(np.abs(f2.astype(np.float32) - f1.astype(np.float32)).mean()), 6.0)
+
 
 if __name__ == "__main__":
     unittest.main()
