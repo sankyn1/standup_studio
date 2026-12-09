@@ -14,6 +14,9 @@ CSS = """
 @font-face{font-family:D;src:url(data:font/woff2;base64,%(d)s);font-weight:800}
 html,body{margin:0;background:transparent}
 #w{width:1080px;height:400px;display:flex;align-items:center;justify-content:center}
+.cap-wrap{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:940px}
+.spk{font-family:P,D,'DejaVu Sans',sans-serif;font-weight:800;font-size:28px;letter-spacing:.6px;
+     color:#130812;padding:4px 18px;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.45)}
 .c{font-family:P,D,'DejaVu Sans',sans-serif;font-weight:800;font-size:58px;line-height:1.3;color:#fff;text-align:center;
    max-width:940px;padding:16px 34px;border-radius:26px;background:rgba(10,8,8,.64);text-shadow:0 3px 0 #000,0 0 12px #000}
 .s{font-family:P,D,'DejaVu Sans',sans-serif;font-weight:800;font-size:66px;letter-spacing:8px;color:#ffe9f2;
@@ -44,20 +47,23 @@ _IG_SVG = (
 
 
 def render_images(out_dir, chunk_texts, end_text="", sign_text="", spoiler_text="",
-                  watermark_name="", watermark_handle=""):
+                  watermark_name="", watermark_handle="", chunk_speakers=None):
     """Writes c0.png.. c{n-1}.png (+ end.png, sign.png, spoiler.png when text given) into out_dir."""
     try:
         from playwright.sync_api import sync_playwright
     except ImportError as e:
         raise RuntimeError("Playwright is not installed. Run: pip install playwright && playwright install chromium") from e
     os.makedirs(out_dir, exist_ok=True)
-    items = [(f"c{i}", "c", t) for i, t in enumerate(chunk_texts)]
+    items = []
+    for i, t in enumerate(chunk_texts):
+        spk = chunk_speakers[i] if chunk_speakers and i < len(chunk_speakers) else None
+        items.append((f"c{i}", "c", t, spk))
     if end_text.strip():
-        items.append(("end", "c", end_text))
+        items.append(("end", "c", end_text, None))
     if sign_text.strip():
-        items.append(("sign", "s", sign_text))
+        items.append(("sign", "s", sign_text, None))
     if spoiler_text.strip():
-        items.append(("spoiler", "r", spoiler_text))
+        items.append(("spoiler", "r", spoiler_text, None))
     css = CSS % {"p": _b64("Poppins-ExtraBold.woff2"), "d": _b64("NotoSansDevanagari-ExtraBold.woff2")}
     with sync_playwright() as pw:
         try:
@@ -65,8 +71,14 @@ def render_images(out_dir, chunk_texts, end_text="", sign_text="", spoiler_text=
         except Exception as e:
             raise RuntimeError("Chromium is missing. Run once: playwright install chromium") from e
         page = browser.new_page(viewport={"width": 1080, "height": 400}, device_scale_factor=1)
-        for name, cls, text in items:
-            page.set_content(f"<style>{css}</style><div id=w><div class='{cls}'>{html.escape(text)}</div></div>")
+        for name, cls, text, spk in items:
+            if spk:
+                sname, scol = spk
+                body = (f"<div class='cap-wrap'><div class='spk' style='background:{html.escape(scol)}'>"
+                        f"{html.escape(sname)}</div><div class='{cls}'>{html.escape(text)}</div></div>")
+            else:
+                body = f"<div class='{cls}'>{html.escape(text)}</div>"
+            page.set_content(f"<style>{css}</style><div id=w>{body}</div>")
             page.wait_for_timeout(60)
             page.screenshot(path=os.path.join(out_dir, name + ".png"), omit_background=True)
         wm_n = (watermark_name or "").strip()

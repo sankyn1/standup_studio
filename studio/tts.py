@@ -33,7 +33,7 @@ _KOKORO_ASSETS = {
 _KOKORO_SR = 24000
 
 LEAD_IN = 0.15
-GAPS = {"pause": 0.8, "para": 0.6}
+GAPS = {"pause": 0.8, "para": 0.6, "turn": 0.32}
 ENDINGS = ((("...", "…"), 0.55), ((".", "!", "?", "।"), 0.35), (("—",), 0.25), ((",", ";", ":"), 0.12))
 SILENT_LINE = 0.4
 
@@ -207,6 +207,44 @@ def synthesize(chunks, rate, speak, out_path):
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(rate)
+        w.writeframes(np.concatenate(pieces).astype("<i2").tobytes())
+    ends = starts[1:] + [duration]
+    return [[s, e] for s, e in zip(starts, ends)], duration
+
+
+def resample_int16(samples, src_rate, dst_rate):
+    """Resample mono int16 samples from `src_rate` to `dst_rate`."""
+    if src_rate == dst_rate or not len(samples):
+        return samples.astype(np.int16, copy=False)
+    n_out = max(1, int(round(len(samples) * dst_rate / src_rate)))
+    x_old = np.arange(len(samples), dtype=np.float64)
+    x_new = np.linspace(0.0, len(samples) - 1, n_out)
+    out = np.interp(x_new, x_old, samples.astype(np.float64))
+    return np.clip(out, -32767, 32767).astype(np.int16)
+
+
+def synthesize_dialogue(chunks, speakers_by_char, out_path, target_rate=_KOKORO_SR):
+    """Synthesize multi-speaker chunks into one WAV at `target_rate`. Returns (timing, duration)."""
+    def silence(seconds):
+        return np.zeros(int(round(seconds * target_rate)), dtype=np.int16)
+
+    pieces, starts = [silence(LEAD_IN)], []
+    total = len(pieces[0])
+    for i, chunk in enumerate(chunks):
+        starts.append(total / target_rate if i else 0.0)
+        rate, speak_fn = speakers_by_char[chunk["speaker"]]
+        text = _spoken(chunk["text"])
+        said = resample_int16(_trim(speak_fn(text), rate), rate, target_rate) if text else silence(0)
+        if not len(said):
+            said = silence(SILENT_LINE)
+        gap = silence(_gap_after(chunk))
+        pieces += [said, gap]
+        total += len(said) + len(gap)
+    duration = total / target_rate
+    with wave.open(out_path, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(target_rate)
         w.writeframes(np.concatenate(pieces).astype("<i2").tobytes())
     ends = starts[1:] + [duration]
     return [[s, e] for s, e in zip(starts, ends)], duration

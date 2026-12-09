@@ -4,6 +4,7 @@ from .character import Character
 from . import audio as A
 from . import script_parse as SP
 from . import align as AL
+from . import dialogue as DL
 from . import tts
 
 
@@ -32,6 +33,20 @@ def speak(script_text, char_name, voice_id, speed, out_path, max_chars=46):
     if tts.voice_lang(voice_id).startswith("hi") and _hindi_share(script_text) < 0.5:
         notes.append("These voices are Hindi: words typed in Roman letters are read as if they were English. "
                      "For a natural sound, write the Hindi in \u0926\u0947\u0935\u0928\u093e\u0917\u0930\u0940.")
+    return chunks, timing, notes, dur
+
+
+def speak_dialogue(script_text, cast, out_path, max_chars=46):
+    """Synthesize a multi-character conversation. Returns (chunks, timing, notes, duration)."""
+    chunks = DL.parse_dialogue(script_text, cast, load_tag_map(), max_chars=max_chars, breaks=True)
+    speakers = {c["char"]: tts.speaker(c["voice"], c.get("speed", "normal")) for c in cast}
+    timing, dur = tts.synthesize_dialogue(chunks, speakers, out_path)
+    notes = []
+    hindi_chars = {c["char"] for c in cast if tts.voice_lang(c["voice"]).startswith("hi")}
+    if hindi_chars:
+        hi_text = " ".join(ch["text"] for ch in chunks if ch["speaker"] in hindi_chars)
+        if hi_text and _hindi_share(hi_text) < 0.5:
+            notes.append("Hindi voices read Roman letters as English. Write Hindi lines in \u0926\u0947\u0935\u0928\u093e\u0917\u0930\u0940 for natural pronunciation.")
     return chunks, timing, notes, dur
 
 
