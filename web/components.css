@@ -76,18 +76,17 @@ summary::after { content: ""; width: 9px; height: 9px; margin-left: auto; margin
 details[open] summary { margin-bottom: var(--space-4); }
 details[open] summary::after { transform: rotate(225deg); }
 
-/* stepper: new .stepper .step markup, plus the existing .num badges that app.js toggles .done on */
-.num, .step-dot { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 50%; border: 2px solid var(--accent-amber); color: var(--accent-amber); font-weight: 700; font-size: var(--fs-sm); }
-.num.done, .step.done .step-dot { background: var(--success); border-color: var(--success); color: var(--on-primary); }
-/* done = check mark (not colour alone): number hidden, tick drawn in CSS */
-.num.done, .step.done .step-dot { font-size: 0; }
-.num.done::after, .step.done .step-dot::after { content: ""; width: 6px; height: 11px; margin-top: -2px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
-.stepper { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
+/* stepper: .step markup, plus the existing .num badges that JS toggles .done on.
+   Done look is driven by custom properties set in ONE place (.num.done, .step.done, and the per-screen list in style.css "Stepper done state"). */
+.num, .step-dot { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 50%; border: 2px solid var(--dot-bd, var(--accent-amber)); background: var(--dot-bg, transparent); color: var(--dot-fg, var(--accent-amber)); font-size: var(--dot-fs, var(--fs-sm)); font-weight: 700; }
+.num::after, .step-dot::after { content: var(--tick, none); width: 6px; height: 11px; margin-top: -2px; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.num.done, .step.done { --dot-bg: var(--success); --dot-bd: var(--success); --dot-fg: var(--on-primary); --dot-fs: 0; --tick: ""; --done-sr: " (done)"; }
+.stepper { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--space-2); list-style: none; margin: 0; padding: 0; }
 .stepper > li { display: flex; min-width: 0; }
 .stepper .step { position: relative; }
 .stepper .step { flex: 1; min-width: 0; line-height: 1.25; text-decoration: none; }
 .step-label { min-width: 0; overflow-wrap: anywhere; }
-.step.done .step-label::after { content: " (done)"; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.step-label::after { content: var(--done-sr, none); position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 a.step:hover { border-color: var(--primary); }
 @media (max-width: 600px) { .stepper { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .step { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-3) 0 var(--space-2); color: var(--muted); font-weight: 600; font-size: var(--fs-sm); background: var(--surface-1); border: 1px solid var(--border); border-radius: 999px; }
@@ -100,7 +99,7 @@ button.step:disabled { opacity: .45; cursor: not-allowed; }
 
 /* page header: <header class="page-head"><div class="page-head-text"><h1>..</h1><p class="page-help">..</p></div><div class="page-head-actions">optional buttons</div></header>
    Then optional <nav class="page-steps" aria-label=".."><ol class="stepper"><li><a class="step" href="#card-id" data-step="1"><span class="step-dot" aria-hidden="true">1</span><span class="step-label">Name</span></a></li>..</ol></nav>
-   A step shows done when its card's .num gets .done: add one :has() rule per step in the screen's CSS (see "Create screen" in style.css). */
+   A step shows done when its card's .num gets .done: add one selector line per step to the "Stepper done state" list in style.css. */
 .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4); padding: 0 0 var(--space-5); }
 .page-head-text { min-width: 0; flex: 1 1 320px; }
 .page-help { max-width: 62ch; margin-top: var(--space-1); color: var(--muted); }

@@ -53,7 +53,8 @@ function say(id, text, ok = false) {
   const node = $(id);
   node.hidden = !text;
   node.textContent = text || "";
-  node.classList.toggle("ok", ok);
+  node.classList.toggle("ok", ok === true);
+  node.classList.toggle("msg-info", ok === "info"); // neutral note, not an error
 }
 const imageUrl = (charId, expr) => `/api/characters/${encodeURIComponent(charId)}/${encodeURIComponent(expr)}?v=${state.version || 0}`;
 const current = () => state.characters.find((c) => c.id === state.character);
@@ -247,7 +248,7 @@ async function createCaptions() {
       + (voice ? " Editing a caption changes the words on screen, not the voice." : "");
     renderRows();
     $("n3").classList.add("done");
-    if (data.notes.length) say("analyzeMsg", data.notes.join(" "));
+    if (data.notes.length) say("analyzeMsg", data.notes.join(" "), "info");
     if (data.rows.length) showStage(data.rows[0].expr, data.rows[0].text);
   } catch (e) {
     say("analyzeMsg", e.message);

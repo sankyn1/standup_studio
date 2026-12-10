@@ -225,19 +225,29 @@
 
   <!-- ================= CONVERSATION ================= -->
   <section id="view-conversation" class="view" hidden>
-    <div class="hero">
-      <h1>Multi-character conversation</h1>
-      <p>Pick 2 to 4 comedians with their own local voices, write one dialogue script, and let listeners react on stage or cut between speakers.</p>
-    </div>
+    <header class="page-head">
+      <div class="page-head-text">
+        <h1>Multi-character conversation</h1>
+        <p class="page-help">Pick 2 to 4 comedians with their own local voices, write one dialogue script, and let listeners react on stage or cut between speakers.</p>
+      </div>
+    </header>
+
+    <nav class="page-steps" aria-label="Steps on this page">
+      <ol class="stepper">
+        <li><a class="step" href="#s-conv-cast" data-step="1"><span class="step-dot" aria-hidden="true">1</span><span class="step-label">Cast and camera</span></a></li>
+        <li><a class="step" href="#s-conv-script" data-step="2"><span class="step-dot" aria-hidden="true">2</span><span class="step-label">Script</span></a></li>
+        <li><a class="step" href="#s-conv-audio" data-step="3"><span class="step-dot" aria-hidden="true">3</span><span class="step-label">Audio and reactions</span></a></li>
+      </ol>
+    </nav>
 
     <div class="layout">
       <div class="steps">
         <!-- Step 1: Cast & camera layout -->
-        <section class="card" aria-labelledby="h-conv1">
+        <section class="card" id="s-conv-cast" aria-labelledby="h-conv1">
           <div class="card-head">
             <span class="num" id="convN1">1</span>
             <h2 id="h-conv1">Pick 2–4 characters &amp; voices</h2>
-            <span class="hint" id="convCastCount">0 selected</span>
+            <span class="badge" id="convCastCount">0 selected</span>
           </div>
           <div class="conv-cast" id="convCastGrid"></div>
           <p class="msg" id="convCastMsg" role="alert" hidden></p>
@@ -269,7 +279,7 @@
         </section>
 
         <!-- Step 2: Script -->
-        <section class="card" aria-labelledby="h-conv2">
+        <section class="card" id="s-conv-script" aria-labelledby="h-conv2">
           <div class="card-head">
             <span class="num" id="convN2">2</span>
             <h2 id="h-conv2">Write conversation script</h2>
@@ -279,7 +289,7 @@
             <span class="hint">Insert speaker line:</span>
             <div class="conv-chips" id="convChips"></div>
           </div>
-          <label class="field"><span>Format: <code>Name: [tag] Line</code> — tags work per turn like <code>[shock]</code>, <code>[laugh]</code>, <code>[angry]</code>, <code>[point]</code>, <code>[teasing]</code>, <code>[smug]</code>, <code>[shrug]</code></span>
+          <label class="field"><span><span>Format: <code>Name: [tag] Line</code> — tags work per turn like <code>[shock]</code>, <code>[laugh]</code>, <code>[angry]</code>, <code>[point]</code>, <code>[teasing]</code>, <code>[smug]</code>, <code>[shrug]</code></span></span>
             <textarea id="convScript" rows="8" placeholder="Mic Bhai: [smug] Bro, 99 missed calls from mom.&#10;Aryan: [shock] Did you tell her standup is a real job?&#10;Mic Didi: [laugh] Even I wouldn't risk that call!"></textarea></label>
           <div class="grid2">
             <label class="field"><span>Max characters per caption <output id="convMaxOut">46</output></span>
@@ -293,7 +303,7 @@
         </section>
 
         <!-- Step 3: Audio & timeline -->
-        <section class="card" aria-labelledby="h-conv3">
+        <section class="card" id="s-conv-audio" aria-labelledby="h-conv3">
           <div class="card-head">
             <span class="num" id="convN3">3</span>
             <h2 id="h-conv3">Conversation audio &amp; reactions</h2>
@@ -301,7 +311,7 @@
           <button type="button" class="btn primary" id="convBtnSpeak">Make conversation audio &amp; captions</button>
           <p class="msg" id="convSpeakMsg" role="alert" hidden></p>
           <audio id="convPlayer" controls hidden></audio>
-          <p class="msg" id="convStaleHint" hidden>Your script or cast changed — click "Make conversation audio &amp; captions" to update.</p>
+          <p class="msg msg-info" id="convStaleHint" hidden>Your script or cast changed — click "Make conversation audio &amp; captions" to update.</p>
 
           <div id="convCapBox" hidden>
             <div class="cap-bar">
@@ -344,18 +354,28 @@
 
   <!-- ================= MOVIE STUDIO ================= -->
   <section id="view-movie" class="view" hidden>
-    <div class="hero">
-      <h1>Multi-scene animated movie</h1>
-      <p>Direct 2–5 minute comedy episodes across Living Room, Office, Cafe, Street &amp; Stage with smooth camera zooms, auto-ducking music, sound effects, and cached scenes.</p>
-    </div>
+    <header class="page-head">
+      <div class="page-head-text">
+        <h1>Multi-scene animated movie</h1>
+        <p class="page-help">Direct 2–5 minute comedy episodes across Living Room, Office, Cafe, Street &amp; Stage with smooth camera zooms, auto-ducking music, sound effects, and cached scenes.</p>
+      </div>
+    </header>
+
+    <nav class="page-steps" aria-label="Steps on this page">
+      <ol class="stepper">
+        <li><a class="step" href="#s-mv-import" data-step="1"><span class="step-dot" aria-hidden="true">1</span><span class="step-label">Import (optional)</span></a></li>
+        <li><a class="step" href="#s-mv-project" data-step="2"><span class="step-dot" aria-hidden="true">2</span><span class="step-label">Project and cast</span></a></li>
+        <li><a class="step" href="#s-mv-scenes" data-step="3"><span class="step-dot" aria-hidden="true">3</span><span class="step-label">Scenes</span></a></li>
+      </ol>
+    </nav>
 
     <div class="layout">
       <div class="steps">
         <!-- Quick AI Auto-Import -->
-        <section class="card" aria-labelledby="h-mv0">
+        <section class="card" id="s-mv-import" aria-labelledby="h-mv0">
           <div class="card-head">
-            <span class="num">AI</span>
-            <h2 id="h-mv0">One-click paste from ChatGPT / Claude / Gemini</h2>
+            <span class="num">1</span>
+            <h2 id="h-mv0">Paste a script from ChatGPT, Claude or Gemini</h2>
             <button type="button" class="btn small ghost" id="mvBtnPrompt">Copy AI Prompt</button>
           </div>
           <label class="field"><span>Paste the entire AI script here — characters, voices, locations, BGM, transitions &amp; all scenes build automatically</span>
@@ -368,9 +388,9 @@
         </section>
 
         <!-- Step 1: Project & Cast -->
-        <section class="card" aria-labelledby="h-mv1">
+        <section class="card" id="s-mv-project" aria-labelledby="h-mv1">
           <div class="card-head">
-            <span class="num">1</span>
+            <span class="num">2</span>
             <h2 id="h-mv1">Project, cast &amp; movie format</h2>
           </div>
           <div class="mv-proj-bar">
@@ -378,7 +398,7 @@
               <input type="text" id="mvTitle" value="Office vs Mom Comedy Episode" maxlength="60"></label>
             <label class="field"><span>Saved projects</span>
               <select id="mvProjSelect"><option value="">Current unsaved</option></select></label>
-            <button type="button" class="btn small" id="mvBtnSave">Save project</button>
+            <button type="button" class="btn" id="mvBtnSave">Save project</button>
           </div>
           <p class="msg" id="mvProjMsg" role="alert" hidden></p>
 
@@ -418,11 +438,11 @@
         </section>
 
         <!-- Step 2: Ordered Scenes -->
-        <section class="card" aria-labelledby="h-mv2">
+        <section class="card" id="s-mv-scenes" aria-labelledby="h-mv2">
           <div class="card-head">
-            <span class="num">2</span>
+            <span class="num">3</span>
             <h2 id="h-mv2">Scenes storyboard</h2>
-            <button type="button" class="btn small primary" id="mvBtnAddScene">+ Add scene</button>
+            <button type="button" class="btn primary" id="mvBtnAddScene">+ Add scene</button>
           </div>
           <p class="hint">Edited scenes re-render only their own cached segment — unchanged scenes stitch instantly.</p>
           <div class="mv-scenes" id="mvScenes"></div>
@@ -464,7 +484,7 @@
         <!-- Step 0: AI Auto-Import + AI Background Studio -->
         <section class="card cin-import-card" aria-labelledby="h-cin0">
           <div class="card-head">
-            <span class="num">AI</span>
+            <span class="num">1</span>
             <h2 id="h-cin0">AI Cinema Script &amp; Backgrounds</h2>
             <div class="cin-head-btns">
               <button type="button" class="btn small ghost" id="cinBtnPrompt">Copy AI Script Prompt</button>
