@@ -473,26 +473,37 @@
 
   <!-- ================= CINEMA V2 ================= -->
   <section id="view-cinema" class="view" hidden>
-    <div class="hero">
-      <h1>Cinema V2 Studio</h1>
-      <p>Multi-angle 2D animation with scrolling parallax worlds, moving cars &amp; trains, custom AI backgrounds, and inline voice recording + auto TTS.</p>
-    </div>
+    <header class="page-head">
+      <div class="page-head-text">
+        <h1>Cinema V2 Studio</h1>
+        <p class="page-help">Multi-angle 2D animation with scrolling parallax worlds, moving cars &amp; trains, custom AI backgrounds, and inline voice recording + auto TTS.</p>
+      </div>
+    </header>
+
+    <nav class="page-steps" aria-label="Steps on this page">
+      <ol class="stepper">
+        <li><a class="step" href="#s-cin-import" data-step="1"><span class="step-dot" aria-hidden="true">1</span><span class="step-label">AI script and backgrounds</span></a></li>
+        <li><a class="step" href="#s-cin-project" data-step="2"><span class="step-dot" aria-hidden="true">2</span><span class="step-label">Project and cast</span></a></li>
+        <li><a class="step" href="#s-cin-scenes" data-step="3"><span class="step-dot" aria-hidden="true">3</span><span class="step-label">Scenes and voice</span></a></li>
+      </ol>
+    </nav>
 
     <div class="layout">
       <div class="steps">
 
         <!-- Step 0: AI Auto-Import + AI Background Studio -->
-        <section class="card cin-import-card" aria-labelledby="h-cin0">
+        <section class="card cin-import-card" id="s-cin-import" aria-labelledby="h-cin0">
           <div class="card-head">
             <span class="num">1</span>
             <h2 id="h-cin0">AI Cinema Script &amp; Backgrounds</h2>
             <div class="cin-head-btns">
               <button type="button" class="btn small ghost" id="cinBtnPrompt">Copy AI Script Prompt</button>
-              <button type="button" class="btn small" id="cinBtnToggleBgStudio">+ Custom / AI BG</button>
+              <button type="button" class="btn small" id="cinBtnToggleBgStudio" aria-controls="cinBgStudio" aria-expanded="false">AI background studio</button>
             </div>
           </div>
 
-          <div class="cin-bg-studio" id="cinBgStudio" hidden>
+          <div class="cin-bg-studio" id="cinBgStudio" role="region" aria-label="AI background studio" hidden>
+            <p class="hint cin-bg-intro">Make a custom background in two steps: write a prompt for an image AI, then upload the picture it gives you.</p>
             <div class="cin-bg-studio-grid">
               <div>
                 <h3 class="cin-sub-h">1. Generate an AI Background Prompt</h3>
@@ -517,7 +528,7 @@
                 </div>
                 <label class="check"><input type="checkbox" id="cinBgSeamless" checked><span>Seamless horizontal panorama (for driving / running / train scroll)</span></label>
                 <div class="cap-bar">
-                  <button type="button" class="btn small primary" id="cinBtnCopyBgPrompt">Copy AI Image Prompt</button>
+                  <button type="button" class="btn small" id="cinBtnCopyBgPrompt">Copy AI Image Prompt</button>
                   <span class="hint" id="cinBgPromptOut" hidden></span>
                 </div>
               </div>
@@ -538,7 +549,7 @@
                   <label class="field"><span>Image File (PNG / JPG)</span>
                     <input type="file" id="cinBgUpFile" accept="image/png,image/jpeg,image/webp"></label>
                 </div>
-                <button type="button" class="btn small primary" id="cinBtnUploadBg">Upload Background</button>
+                <button type="button" class="btn small" id="cinBtnUploadBg">Upload Background</button>
                 <p class="msg" id="cinBgMsg" role="alert" hidden></p>
               </div>
             </div>
@@ -555,9 +566,9 @@
         </section>
 
         <!-- Step 1: Project, Cast & Voice Defaults -->
-        <section class="card" aria-labelledby="h-cin1">
+        <section class="card" id="s-cin-project" aria-labelledby="h-cin1">
           <div class="card-head">
-            <span class="num">1</span>
+            <span class="num">2</span>
             <h2 id="h-cin1">Project, cast &amp; voice mode</h2>
           </div>
           <div class="mv-proj-bar">
@@ -606,9 +617,9 @@
         </section>
 
         <!-- Step 2: Scenes + Parallax World + Inline Teleprompter Voice Studio -->
-        <section class="card" aria-labelledby="h-cin2">
+        <section class="card" id="s-cin-scenes" aria-labelledby="h-cin2">
           <div class="card-head">
-            <span class="num">2</span>
+            <span class="num">3</span>
             <h2 id="h-cin2">Scenes, world motion &amp; inline voice studio</h2>
             <button type="button" class="btn small primary" id="cinBtnAddScene">+ Add scene</button>
           </div>

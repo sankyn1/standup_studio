@@ -564,6 +564,7 @@
         const sendToStudioBtn = el("button", { type: "button", className: "btn small ghost", textContent: "Open Upload Studio" });
         sendToStudioBtn.addEventListener("click", () => {
           $("cinBgStudio").hidden = false;
+          $("cinBtnToggleBgStudio").setAttribute("aria-expanded", "true");
           $("cinBgDesc").value = sc.bg_prompt;
           $("cinBgUpName").value = sc.name || `Scene ${idx + 1}`;
           $("cinBgStudio").scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -815,6 +816,7 @@
 
     $("cinBtnToggleBgStudio").addEventListener("click", () => {
       $("cinBgStudio").hidden = !$("cinBgStudio").hidden;
+      $("cinBtnToggleBgStudio").setAttribute("aria-expanded", String(!$("cinBgStudio").hidden));
       if (!$("cinBgStudio").hidden) renderBgGallery();
     });
 
