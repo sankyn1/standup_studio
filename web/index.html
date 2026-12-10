@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="components.css">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="maker.css">
+  <link rel="stylesheet" href="shell.css">
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
@@ -26,26 +27,54 @@
   <symbol id="i-conv" viewBox="0 0 24 24"><path d="M4 6a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3v-3H6a2 2 0 0 1-2-2z"/><path d="M18 9h1a2 2 0 0 1 2 2v5l-3-2h-4"/></symbol>
   <symbol id="i-movie" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 5v14M17 5v14M2 10h5M17 10h5M2 14h5M17 14h5M10 9l5 3-5 3z"/></symbol>
   <symbol id="i-cinema" viewBox="0 0 24 24"><path d="M4 7h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><path d="M17 11l5-3v8l-5-3z"/><circle cx="7.5" cy="4.5" r="2"/><circle cx="12.5" cy="4.5" r="2"/></symbol>
+  <symbol id="i-voice" viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></symbol>
 </svg>
 
 <a class="skip" href="#main">Skip to content</a>
-<header class="top">
-  <div class="wrap top-in">
-    <a class="brand" href="#create"><svg class="ic"><use href="#i-mic"/></svg><span>Standup Studio</span></a>
-    <nav class="tabs" aria-label="Main">
-      <a href="#create" data-tab="create"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Create</a>
-      <a href="#conversation" data-tab="conversation"><svg class="ic" aria-hidden="true"><use href="#i-conv"/></svg>Conversation</a>
-      <a href="#movie" data-tab="movie"><svg class="ic" aria-hidden="true"><use href="#i-movie"/></svg>Movie</a>
-      <a href="#cinema" data-tab="cinema"><svg class="ic" aria-hidden="true"><use href="#i-cinema"/></svg>Cinema V2</a>
-      <a href="#stage" data-tab="stage"><svg class="ic" aria-hidden="true"><use href="#i-stage"/></svg>Stage</a>
-      <a href="#characters" data-tab="characters"><svg class="ic" aria-hidden="true"><use href="#i-face"/></svg>Characters</a>
-      <a href="#library" data-tab="library"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg>Library <span class="count" id="libCount" hidden></span></a>
+<div class="shell">
+  <aside class="sidebar" aria-label="Main">
+    <a class="brand" href="#create" aria-label="Standup Studio home"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg><span>Standup Studio</span></a>
+    <nav aria-label="Primary" style="display:contents">
+      <div class="nav-group" role="group" aria-labelledby="ng-make">
+        <h2 id="ng-make">Make</h2>
+        <a class="nav-link" href="#create" data-tab="create" title="Create" aria-label="Create"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg><span class="label">Create</span></a>
+        <a class="nav-link" href="#conversation" data-tab="conversation" title="Conversation" aria-label="Conversation"><svg class="ic" aria-hidden="true"><use href="#i-conv"/></svg><span class="label">Conversation</span></a>
+        <a class="nav-link" href="#movie" data-tab="movie" title="Movie" aria-label="Movie"><svg class="ic" aria-hidden="true"><use href="#i-movie"/></svg><span class="label">Movie</span></a>
+        <a class="nav-link" href="#cinema" data-tab="cinema" title="Cinema V2" aria-label="Cinema V2"><svg class="ic" aria-hidden="true"><use href="#i-cinema"/></svg><span class="label">Cinema V2</span></a>
+      </div>
+      <div class="nav-group" role="group" aria-labelledby="ng-assets">
+        <h2 id="ng-assets">Assets</h2>
+        <a class="nav-link" href="#characters" data-tab="characters" title="Characters" aria-label="Characters"><svg class="ic" aria-hidden="true"><use href="#i-face"/></svg><span class="label">Characters</span></a>
+        <a class="nav-link" href="#stage" data-tab="stage" title="Stage" aria-label="Stage"><svg class="ic" aria-hidden="true"><use href="#i-stage"/></svg><span class="label">Stage</span></a>
+        <button type="button" class="nav-link" id="btnVoxcpmOpen" title="Voices: configure local VoxCPM engine &amp; clone voices" aria-label="Voices"><svg class="ic" aria-hidden="true"><use href="#i-voice"/></svg><span class="label">Voices</span><i class="vox-dot" id="voxDot"></i></button>
+      </div>
+      <div class="nav-group" role="group" aria-labelledby="ng-lib">
+        <h2 id="ng-lib">Library</h2>
+        <a class="nav-link" href="#library" data-tab="library" title="Library" aria-label="Library"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg><span class="label">Library</span><span class="count" id="libCount" hidden></span></a>
+      </div>
     </nav>
-    <button type="button" class="btn small ghost vox-nav-btn" id="btnVoxcpmOpen" title="Configure local VoxCPM engine & clone voices"><i class="vox-dot" id="voxDot"></i>VoxCPM</button>
-  </div>
-</header>
+  </aside>
 
-<main id="main" class="wrap" tabindex="-1">
+  <nav class="bottombar" aria-label="Main">
+    <a class="nav-link" href="#create" data-tab="create" title="Create" aria-label="Create"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg><span class="label">Create</span></a>
+        <a class="nav-link" href="#conversation" data-tab="conversation" title="Conversation" aria-label="Conversation"><svg class="ic" aria-hidden="true"><use href="#i-conv"/></svg><span class="label">Conversation</span></a>
+        <a class="nav-link" href="#movie" data-tab="movie" title="Movie" aria-label="Movie"><svg class="ic" aria-hidden="true"><use href="#i-movie"/></svg><span class="label">Movie</span></a>
+        <a class="nav-link" href="#cinema" data-tab="cinema" title="Cinema" aria-label="Cinema"><svg class="ic" aria-hidden="true"><use href="#i-cinema"/></svg><span class="label">Cinema</span></a>
+    <button type="button" class="nav-link" id="btnMore" aria-haspopup="dialog" aria-controls="moreSheet"><svg class="ic" aria-hidden="true"><use href="#i-more"/></svg><span class="label">More</span></button>
+  </nav>
+
+  <dialog id="moreSheet" class="sheet" aria-labelledby="moreTitle">
+    <div class="sheet-head"><h2 id="moreTitle">More</h2><button type="button" class="icon-btn" id="moreClose" aria-label="Close menu"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <div class="nav-group">
+        <a class="nav-link" href="#stage" data-tab="stage" title="Stage" aria-label="Stage"><svg class="ic" aria-hidden="true"><use href="#i-stage"/></svg><span class="label">Stage</span></a>
+        <a class="nav-link" href="#characters" data-tab="characters" title="Characters" aria-label="Characters"><svg class="ic" aria-hidden="true"><use href="#i-face"/></svg><span class="label">Characters</span></a>
+        <a class="nav-link" href="#library" data-tab="library" title="Library" aria-label="Library"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg><span class="label">Library</span></a>
+      <button type="button" class="nav-link" id="btnMoreVoices"><svg class="ic" aria-hidden="true"><use href="#i-voice"/></svg><span class="label">Voices</span></button>
+    </div>
+  </dialog>
+
+<main id="main" class="shell-main" tabindex="-1">
 
   <!-- ================= CREATE ================= -->
   <section id="view-create" class="view">
@@ -782,6 +811,7 @@
     </div>
   </section>
 </main>
+</div>
 
 <dialog id="viewer" aria-labelledby="viewerTitle">
   <div class="viewer-head">
@@ -830,5 +860,6 @@
 <script src="conversation.js"></script>
 <script src="movie.js"></script>
 <script src="cinema.js"></script>
+<script src="shell.js"></script>
 </body>
 </html>

@@ -33,7 +33,7 @@ a { color: var(--pink); }
 .skip { position: absolute; left: 8px; top: -60px; background: var(--amber); color: var(--on-accent); padding: 10px 14px; border-radius: 8px; z-index: var(--z-skip); }
 .skip:focus { top: 8px; }
 
-/* header */
+/* header (legacy, removed by shell.css) */
 .top { position: sticky; top: 0; z-index: var(--z-nav); background: rgba(16,11,16,.9); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
 .top-in { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; }
 .brand { display: flex; align-items: center; gap: 8px; font-family: var(--display); font-weight: 800; color: var(--text); text-decoration: none; }
