@@ -422,7 +422,7 @@
   $("mkBack").addEventListener("click", () => { show(""); home(); });
   $("mkPrev").addEventListener("click", () => go(mk.step - 1));
   $("mkNext").addEventListener("click", () => go(mk.step + 1));
-  document.querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => go(Number(b.dataset.step))));
+  document.querySelectorAll("#mkEditor [data-step]").forEach((b) => b.addEventListener("click", () => go(Number(b.dataset.step))));
   $("mkFile").addEventListener("change", (e) => upload(mk.uploadFor, e.target.files[0]));
   const describe = () => {
     const values = { name: $("mkName").value.trim(), description: $("mkDesc").value, key: $("mkKey").checked ? "magenta" : "green" };

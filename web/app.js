@@ -60,7 +60,11 @@ const imageUrl = (charId, expr) => `/api/characters/${encodeURIComponent(charId)
 const current = () => state.characters.find((c) => c.id === state.character);
 
 /* ---------------------------------------------------------------- navigation */
+let routed = false;
 function route() {
+  /* stepper anchors (#s-...) only scroll to a card on the current screen: keep the screen */
+  if (routed && location.hash.startsWith("#s-")) { document.getElementById(location.hash.slice(1))?.scrollIntoView(); return; }
+  routed = true;
   const tab = ["#conversation", "#movie", "#cinema", "#stage", "#library", "#characters"].includes(location.hash) ? location.hash.slice(1) : "create";
   ["create", "conversation", "movie", "cinema", "stage", "library", "characters"].forEach((v) => { $("view-" + v).hidden = tab !== v; });
   document.querySelectorAll("[data-tab]").forEach((a) => {
