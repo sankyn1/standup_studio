@@ -78,15 +78,26 @@
 
   <!-- ================= CREATE ================= -->
   <section id="view-create" class="view">
-    <div class="hero">
-      <h1>Turn your set into a Reel</h1>
-      <p>Add your audio and script, or just the script and let a voice on this computer read it. Get a captioned, lip-synced vertical video.</p>
-    </div>
+    <header class="page-head">
+      <div class="page-head-text">
+        <h1>Turn your set into a Reel</h1>
+        <p class="page-help">Add your audio and script, pick a character, then make captions. You get a captioned, lip-synced vertical video.</p>
+      </div>
+    </header>
+
+    <nav class="page-steps" aria-label="Steps on this page">
+      <ol class="stepper">
+        <li><a class="step" href="#s-audio" data-step="1"><span class="step-dot" aria-hidden="true">1</span><span class="step-label">Audio and script</span></a></li>
+        <li><a class="step" href="#s-char" data-step="2"><span class="step-dot" aria-hidden="true">2</span><span class="step-label">Character</span></a></li>
+        <li><a class="step" href="#s-cap" data-step="3"><span class="step-dot" aria-hidden="true">3</span><span class="step-label">Captions</span></a></li>
+        <li><a class="step" href="#s-opt" data-step="4"><span class="step-dot" aria-hidden="true">4</span><span class="step-label">Options</span></a></li>
+      </ol>
+    </nav>
 
     <div class="layout">
       <div class="steps">
 
-        <section class="card" aria-labelledby="h-audio">
+        <section class="card" id="s-audio" aria-labelledby="h-audio">
           <div class="card-head">
             <span class="num" id="n1">1</span>
             <h2 id="h-audio">Audio and script</h2>
@@ -117,14 +128,14 @@
           </label>
         </section>
 
-        <section class="card" aria-labelledby="h-char">
+        <section class="card" id="s-char" aria-labelledby="h-char">
           <div class="card-head"><span class="num" id="n2">2</span><h2 id="h-char">Character</h2></div>
           <div class="chars" id="chars" role="radiogroup" aria-labelledby="h-char"></div>
-          <p class="hint">Expressions</p>
+          <p class="hint">Expressions <span class="hint-sub">tap one to preview it</span></p>
           <ul class="exprs" id="exprStrip"></ul>
         </section>
 
-        <section class="card" aria-labelledby="h-cap">
+        <section class="card" id="s-cap" aria-labelledby="h-cap">
           <div class="card-head"><span class="num" id="n3">3</span><h2 id="h-cap">Captions</h2></div>
 
           <fieldset class="field" id="timingField">
@@ -157,9 +168,9 @@
           </div>
         </section>
 
-        <section class="card" aria-labelledby="h-opt">
+        <section class="card" id="s-opt" aria-labelledby="h-opt">
           <details>
-            <summary><span class="num">+</span><h2 id="h-opt">Video options</h2></summary>
+            <summary><span class="num" aria-hidden="true">+</span><h2 id="h-opt">Video options</h2><span class="summary-hint">Optional</span></summary>
             <label class="field"><span>Video size</span>
               <select id="aspect">
                 <option value="9:16" selected>9:16 Vertical (Reels / Shorts)</option>
@@ -169,7 +180,7 @@
             <label class="field"><span>Neon sign text <em>blank = none</em></span><input type="text" id="sign" value="ROAST NIGHT"></label>
             <label class="field"><span>End card text <em>blank = none</em></span><input type="text" id="endText" value="Tag the friend who needs to hear this"></label>
             <label class="check"><input type="checkbox" id="stageFx" checked><span>Enable stage lighting &amp; audience</span></label>
-            <p class="hint" style="margin:-2px 0 12px"><span id="stageSummary">Brick · Club lights · Cheering audience · Mic Down (@micd.own)</span> · <a href="#stage">Customize in Stage</a></p>
+            <p class="hint opt-note"><span id="stageSummary">Brick · Club lights · Cheering audience · Mic Down (@micd.own)</span> · <a href="#stage">Customize in Stage</a></p>
             <label class="check"><input type="checkbox" id="autoLaugh" checked><span>Add automatic crowd laughter &amp; applause</span></label>
             <label class="field" id="laughVolField"><span>Crowd laugh volume <output id="laughVolOut">42%</output></span>
               <input type="range" id="laughVol" min="0.1" max="1" step="0.05" value="0.42"></label>
