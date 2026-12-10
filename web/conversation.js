@@ -567,6 +567,7 @@
     const pct = Math.round((job.progress || 0) * 100);
     $("convBarFill").style.transform = `scaleX(${job.progress || 0})`;
     $("convProgressPct").textContent = pct + "%";
+    $("convBarFill").parentElement.setAttribute("aria-valuenow", pct);
     $("convProgressMsg").textContent = job.message || "Working";
   }
 

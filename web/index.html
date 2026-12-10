@@ -185,6 +185,7 @@
       </div>
 
       <aside class="stage" aria-label="Preview and render">
+        <label class="stage-head"><input type="checkbox" class="stage-fold" checked aria-label="Show preview"><h2>Preview</h2><span class="badge st st-draft">Draft</span><span class="badge st st-ready">Ready</span><span class="badge st st-error">Problem</span><span class="badge st st-busy">Rendering</span><i class="stage-chev" aria-hidden="true"></i></label>
         <div class="phone" id="createPhone">
           <div class="stage-beams" id="createBeams"></div>
           <span class="neon" id="neon">ROAST NIGHT</span>
@@ -196,17 +197,17 @@
         </div>
 
         <div class="progress" id="progress" hidden>
-          <div class="bar"><i id="barFill"></i></div>
+          <div class="bar" role="progressbar" aria-label="Render progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="barFill"></i></div>
           <p role="status"><span id="progressMsg">Starting</span><b id="progressPct">0%</b></p>
         </div>
         <p class="msg" id="renderMsg" role="alert" hidden></p>
 
+        <p class="hint" id="renderHint">Create captions to unlock rendering.</p>
         <div class="actions">
           <button type="button" class="btn primary block" id="btnFull" disabled>Render full video</button>
-          <button type="button" class="btn block" id="btnPreview" disabled>Render 12-second preview</button>
+          <button type="button" class="btn ghost block" id="btnPreview" disabled>Render 12-second preview</button>
           <a class="btn good block" id="btnDownload" hidden><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download video</a>
         </div>
-        <p class="hint center" id="renderHint">Create captions to unlock rendering.</p>
       </aside>
     </div>
   </section>
@@ -303,6 +304,7 @@
       </div>
 
       <aside class="stage" aria-label="Conversation preview and render">
+        <label class="stage-head"><input type="checkbox" class="stage-fold" checked aria-label="Show preview"><h2>Preview</h2><span class="badge st st-draft">Draft</span><span class="badge st st-ready">Ready</span><span class="badge st st-error">Problem</span><span class="badge st st-busy">Rendering</span><i class="stage-chev" aria-hidden="true"></i></label>
         <div class="phone" id="convPhone">
           <div class="stage-beams" id="convBeams"></div>
           <span class="neon" id="convNeon">ROAST NIGHT</span>
@@ -314,17 +316,17 @@
         </div>
 
         <div class="progress" id="convProgress" hidden>
-          <div class="bar"><i id="convBarFill"></i></div>
+          <div class="bar" role="progressbar" aria-label="Render progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="convBarFill"></i></div>
           <p role="status"><span id="convProgressMsg">Starting</span><b id="convProgressPct">0%</b></p>
         </div>
         <p class="msg" id="convRenderMsg" role="alert" hidden></p>
 
+        <p class="hint" id="convRenderHint">Generate conversation audio &amp; captions to unlock rendering.</p>
         <div class="actions">
           <button type="button" class="btn primary block" id="convBtnFull" disabled>Render full conversation</button>
-          <button type="button" class="btn block" id="convBtnPreview" disabled>Render 12-second preview</button>
+          <button type="button" class="btn ghost block" id="convBtnPreview" disabled>Render 12-second preview</button>
           <a class="btn good block" id="convBtnDownload" hidden><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download video</a>
         </div>
-        <p class="hint center" id="convRenderHint">Generate conversation audio &amp; captions to unlock rendering.</p>
       </aside>
     </div>
   </section>
@@ -417,20 +419,21 @@
       </div>
 
       <aside class="stage" aria-label="Movie preview and export">
+        <label class="stage-head"><input type="checkbox" class="stage-fold" checked aria-label="Show preview"><h2>Preview</h2><span class="badge st st-draft">Draft</span><span class="badge st st-ready">Ready</span><span class="badge st st-error">Problem</span><span class="badge st st-busy">Rendering</span><i class="stage-chev" aria-hidden="true"></i></label>
         <div class="phone wide" id="mvStageBox">
           <p class="bubble" id="mvPlaceholder">Click "Load 3-scene comedy sample" or write your scenes, then render a 720p draft or 1080p 60fps master.</p>
           <video id="mvVideo" controls playsinline hidden></video>
         </div>
 
         <div class="progress" id="mvProgress" hidden>
-          <div class="bar"><i id="mvBarFill"></i></div>
+          <div class="bar" role="progressbar" aria-label="Render progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="mvBarFill"></i></div>
           <p role="status"><span id="mvProgressMsg">Starting</span><b id="mvProgressPct">0%</b></p>
         </div>
         <p class="msg" id="mvRenderMsg" role="alert" hidden></p>
 
         <div class="actions">
           <button type="button" class="btn primary block" id="mvBtnDraft">Render Fast 720p Draft (24fps)</button>
-          <button type="button" class="btn block" id="mvBtnFull">Render Master 1080p Movie</button>
+          <button type="button" class="btn ghost block" id="mvBtnFull">Render Master 1080p Movie</button>
           <a class="btn good block" id="mvBtnDownload" hidden><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download movie</a>
         </div>
       </aside>
@@ -584,20 +587,21 @@
       </div>
 
       <aside class="stage" aria-label="Cinema preview and export">
+        <label class="stage-head"><input type="checkbox" class="stage-fold" checked aria-label="Show preview"><h2>Preview</h2><span class="badge st st-draft">Draft</span><span class="badge st st-ready">Ready</span><span class="badge st st-error">Problem</span><span class="badge st st-busy">Rendering</span><i class="stage-chev" aria-hidden="true"></i></label>
         <div class="phone wide" id="cinStageBox">
           <p class="bubble" id="cinPlaceholder">Load the 4-scene action sample or paste an AI script, optionally record lines in your own voice, and render!</p>
           <video id="cinVideo" controls playsinline hidden></video>
         </div>
 
         <div class="progress" id="cinProgress" hidden>
-          <div class="bar"><i id="cinBarFill"></i></div>
+          <div class="bar" role="progressbar" aria-label="Render progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="cinBarFill"></i></div>
           <p role="status"><span id="cinProgressMsg">Starting</span><b id="cinProgressPct">0%</b></p>
         </div>
         <p class="msg" id="cinRenderMsg" role="alert" hidden></p>
 
         <div class="actions">
           <button type="button" class="btn primary block" id="cinBtnDraft">Render Fast 720p Draft (24fps)</button>
-          <button type="button" class="btn block" id="cinBtnFull">Render Master 1080p Cinema</button>
+          <button type="button" class="btn ghost block" id="cinBtnFull">Render Master 1080p Cinema</button>
           <a class="btn good block" id="cinBtnDownload" hidden><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download Cinema movie</a>
         </div>
       </aside>
@@ -680,6 +684,7 @@
       </div>
 
       <aside class="stage" aria-label="Stage preview">
+        <div class="stage-head"><h2>Preview</h2></div>
         <div class="phone" id="stagePreviewPhone">
           <div class="stage-beams" id="stagePreviewBeams"></div>
           <span class="neon" id="stagePreviewNeon">ROAST NIGHT</span>

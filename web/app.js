@@ -371,6 +371,7 @@ function setProgress(job) {
   const pct = Math.round(job.progress * 100);
   $("barFill").style.transform = `scaleX(${job.progress})`;
   $("progressPct").textContent = pct + "%";
+  $("barFill").parentElement.setAttribute("aria-valuenow", pct);
   $("progressMsg").textContent = job.message || "Working";
 }
 

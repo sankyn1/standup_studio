@@ -765,6 +765,7 @@
             const pct = Math.round((st.progress || 0) * 100);
             $("cinBarFill").style.width = pct + "%";
             $("cinProgressPct").textContent = pct + "%";
+            $("cinBarFill").parentElement.setAttribute("aria-valuenow", pct);
             $("cinProgressMsg").textContent = st.message || st.status;
             if (st.status === "done") {
               clearInterval(timer);
@@ -793,6 +794,7 @@
     } catch (err) {
       say("cinRenderMsg", err.message);
     } finally {
+      $("cinProgress").hidden = true;
       $("cinBtnDraft").disabled = false;
       $("cinBtnFull").disabled = false;
     }
