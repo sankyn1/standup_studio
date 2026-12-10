@@ -47,7 +47,7 @@
   --fs-xs: 12px; --fs-sm: 14px; --fs-md: 16px; --fs-lg: 18px; --fs-xl: 24px; --fs-2xl: 32px;
 }
 
-/* Light theme: values only, no UI switch yet. */
+/* Light theme: values only; the sidebar toggle sets data-theme and persists it. */
 [data-theme="light"] {
   color-scheme: light;
   --bg: #f6f5fb;

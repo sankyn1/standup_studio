@@ -84,11 +84,11 @@ function route() {
      If the #s- card belongs to another screen (Back into an old stepper entry), show that screen instead. */
   const id = location.hash.slice(1);
   let owner = null;
-  if (routed && (id.startsWith("s-") || id === "main")) {
+  if (id.startsWith("s-") || (routed && id === "main")) {
     const target = document.getElementById(id);
     const view = target?.closest('[id^="view-"]');
-    if (!view || !view.hidden) { if (id !== "main") target?.scrollIntoView(); return; }
-    owner = view.id.slice(5);
+    if (routed && (!view || !view.hidden)) { if (id !== "main") target?.scrollIntoView(); return; }
+    if (view) owner = view.id.slice(5);
   }
   routed = true;
   const tab = owner || (["#conversation", "#movie", "#cinema", "#stage", "#library", "#characters"].includes(location.hash) ? location.hash.slice(1) : "create");
@@ -103,7 +103,7 @@ function route() {
   if (tab === "library") loadVideos();
   document.dispatchEvent(new CustomEvent("tab", { detail: tab }));
   window.scrollTo(0, 0);
-  if (owner) document.getElementById(id).scrollIntoView();
+  if (owner) document.getElementById(id)?.scrollIntoView();
 }
 
 /* ---------------------------------------------------------------- audio */

@@ -532,7 +532,7 @@
       renderCast();
       renderScenes();
       const warn = (data.warnings || []).join(" ");
-      say("mvImportMsg", `Built ${mv.scenes.length} scene(s) and assigned ${mv.selected.length} cast voices automatically! ${warn}`.trim(), true);
+      say("mvImportMsg", `Built ${mv.scenes.length} scene(s) and assigned ${mv.selected.length} cast voices automatically! ${warn}`.trim(), warn ? "info" : true);
     } catch (e) {
       say("mvImportMsg", e.message);
     }

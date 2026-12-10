@@ -43,7 +43,7 @@
 /* icon rail */
 @media (min-width: 768px) and (max-width: 1023px) {
   .shell { grid-template-columns: 72px minmax(0, 1fr); }
-  .sidebar { padding-inline: var(--space-2); align-items: center; }
+  .sidebar { padding-inline: var(--space-2); align-items: center; overflow: visible; }
   .sidebar .brand span, .nav-group h2, .nav-link .label, .nav-link .count { display: none; }
   .sidebar .brand { padding: 0; justify-content: center; width: 48px; }
   .nav-group { width: 100%; align-items: center; padding-bottom: var(--space-3); border-bottom: 1px solid var(--border); }
@@ -68,8 +68,9 @@
   .actions { bottom: calc(var(--bar-top) + env(safe-area-inset-bottom)); }
   .stage .progress, .stage .msg { bottom: calc(var(--bar-top) + 82px + env(safe-area-inset-bottom)); }
   .stage:has(.actions .btn.good:not([hidden])) :is(.progress, .msg) { bottom: calc(var(--bar-top) + 132px + env(safe-area-inset-bottom)); }
-  .toast-region { top: var(--space-4); bottom: auto; }
+  .toast-region { top: var(--space-4); bottom: auto; right: var(--space-4); left: auto; }
   textarea, input, button { scroll-margin-bottom: calc(var(--bar-h) + 96px + env(safe-area-inset-bottom)); }
+  body:has(.stage .actions .btn.good:not([hidden])) :is(textarea, input, button) { scroll-margin-bottom: calc(var(--bar-h) + 146px + env(safe-area-inset-bottom)); }
   .bottombar {
     position: fixed; inset: auto 0 0 0; z-index: var(--z-nav); display: grid; grid-template-columns: repeat(5, 1fr);
     padding-bottom: env(safe-area-inset-bottom); background: var(--surface-1); border-top: 1px solid var(--border);
@@ -80,4 +81,5 @@
   }
   .bottombar .nav-link[aria-current="page"] { background: transparent; color: var(--primary); box-shadow: inset 0 2px 0 var(--primary); }
 }
+@media (min-width: 1024px) { .toast-region { right: auto; left: calc(240px + var(--space-4)); } }
 @media (min-width: 768px) { .sheet { display: none !important; } }

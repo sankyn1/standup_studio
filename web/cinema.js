@@ -264,7 +264,7 @@
       sSel.addEventListener("change", () => { cin.byChar[c.id].speed = sSel.value; });
 
       const mSel = el("select", { "aria-label": `${c.name} voice source`, disabled: !active });
-      [["auto", "🤖 Auto AI Voice"], ["recorded", "🎙️ Record My Voice"]].forEach(([val, lbl]) => mSel.append(el("option", { value: val, textContent: lbl })));
+      [["auto", "Auto AI Voice"], ["recorded", "Record My Voice"]].forEach(([val, lbl]) => mSel.append(el("option", { value: val, textContent: lbl })));
       mSel.value = cfg.voice_mode || "auto";
       mSel.addEventListener("change", () => {
         cin.byChar[c.id].voice_mode = mSel.value;
@@ -324,7 +324,7 @@
       await ctx.close().catch(() => {});
       cin.recState = null;
       recBtnEl.classList.remove("recording");
-      recBtnEl.textContent = "🔴 Record";
+      recBtnEl.textContent = "Record";
       if (meterFillEl) meterFillEl.style.width = "0%";
       const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
       if (blob.size < 200) return;
@@ -349,7 +349,7 @@
     const r = { sceneIdx, turnIdx, recorder, chunks, stream, ctx, raf: null, t0: performance.now() };
     cin.recState = r;
     recBtnEl.classList.add("recording");
-    recBtnEl.textContent = "⏹ Stop";
+    recBtnEl.textContent = "Stop recording";
     const tick = () => {
       analyser.getByteTimeDomainData(buf);
       let peak = 0;
@@ -401,14 +401,14 @@
       const textEl = el("div", { className: "cin-line-text", textContent: `"${ln.spoken_text}"` });
 
       const modeSel = el("select", { title: "Voice source for this line" });
-      [["auto", "🤖 Auto AI"], ["recorded", "🎙️ My Voice"]].forEach(([v, lbl]) => modeSel.append(el("option", { value: v, textContent: lbl })));
+      [["auto", "Auto AI"], ["recorded", "My Voice"]].forEach(([v, lbl]) => modeSel.append(el("option", { value: v, textContent: lbl })));
       modeSel.value = effMode;
       modeSel.addEventListener("change", () => {
         if (!sc.voice_overrides) sc.voice_overrides = {};
         sc.voice_overrides[String(ln.turn_idx)] = modeSel.value;
       });
 
-      const recBtn = el("button", { type: "button", className: "btn small cin-rec-btn", textContent: "🔴 Record" });
+      const recBtn = el("button", { type: "button", className: "btn small cin-rec-btn", textContent: "Record" });
       const meter = el("span", { className: "cin-rec-meter" }, el("i", {}));
       const stat = el("small", { className: "hint", textContent: recInfo ? `${recInfo.duration}s saved` : (effMode === "recorded" ? "Needs recording" : "Auto TTS") });
       recBtn.addEventListener("click", () => startLineRecording(sceneIdx, ln.turn_idx, meter.firstChild, recBtn, stat));
@@ -570,7 +570,7 @@
           $("cinBgStudio").scrollIntoView({ behavior: "smooth", block: "nearest" });
         });
         bgBox.append(
-          el("strong", { textContent: "✨ AI Suggested Custom Background Prompt:" }),
+          el("strong", { textContent: "AI Suggested Custom Background Prompt:" }),
           el("span", { textContent: sc.bg_prompt }),
           el("div", { className: "cap-bar" }, copyBgBtn, sendToStudioBtn),
         );
@@ -597,7 +597,7 @@
       // Inline Voice Studio box right under script!
       const vBox = el("div", { className: "cin-voice-studio", id: `cinVoiceBox_${idx}` },
         el("div", { className: "cin-voice-hdr" },
-          el("strong", { textContent: "🎙️ Line-by-Line Teleprompter & Voice Studio" }),
+          el("strong", { textContent: "Line-by-Line Teleprompter & Voice Studio" }),
           el("span", { textContent: "Record your own mic voice per line OR keep Auto AI TTS" }),
         ),
         el("div", { className: "cin-voice-lines" }),

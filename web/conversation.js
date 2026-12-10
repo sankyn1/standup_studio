@@ -553,7 +553,8 @@
       $("convVideo").pause();
       $("convVideo").hidden = true;
       const notes = (data.notes || []).join(" ");
-      say("convSpeakMsg", `Ready (${data.duration}s audio). ${notes}`.trim(), true);
+      if (notes) say("convSpeakMsg", `Ready (${data.duration}s audio). ${notes}`.trim(), "info");
+      else say("convSpeakMsg", `Ready (${data.duration}s audio).`, true);
       updateConvButtons();
     } catch (e) {
       say("convSpeakMsg", e.message);

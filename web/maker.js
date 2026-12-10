@@ -9,10 +9,11 @@
   const has = (expr) => !!mk.draft.images[expr];
   const show = (text, ok = false) => {
     const node = $("mkMsg");
-    if (ok && text) { node.hidden = true; node.textContent = ""; node.classList.remove("ok"); toast(text, "success"); return; }
+    if (ok === true && text) { node.hidden = true; node.textContent = ""; node.classList.remove("ok"); toast(text, "success"); return; }
     node.hidden = !text;
     node.textContent = text || "";
-    node.classList.toggle("ok", ok);
+    node.classList.toggle("ok", ok === true);
+    node.classList.toggle("msg-info", ok === "info");
     if (text) node.scrollIntoView({ block: "nearest" });
   };
   /* Changes go to the server one at a time so a slow one cannot overwrite a newer one. */
@@ -163,7 +164,7 @@
     const form = new FormData();
     form.append("image", file);
     mk.busy = true;
-    show("Removing the background and lining it up...", true);
+    show("Removing the background and lining it up...", "info");
     slots();
     try {
       await send(`/images/${name}`, { method: "PUT", body: form });

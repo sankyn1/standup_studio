@@ -229,8 +229,8 @@ audio { width: 100%; margin-bottom: var(--space-4); }
 .wm-badge.pos-center-top { top: 16%; left: 50%; translate: -50%; }
 .phone.wide .wm-badge.pos-center-top { top: 20%; }
 .neon { position: absolute; top: 6%; left: 50%; translate: -50%; z-index: 1; max-width: 90%; padding: 2px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 800 .95rem var(--font-display); letter-spacing: 2px; color: #ffe9f2; border: 2px solid #ffd0e6; border-radius: 6px; box-shadow: 0 0 10px var(--primary), inset 0 0 8px var(--primary); text-shadow: 0 0 8px var(--primary); }
-.bubble { position: absolute; left: 8%; right: 8%; bottom: 13%; padding: 6px 10px; text-align: center; font: 800 .88rem/1.35 var(--font-display); background: rgba(10,8,8,.74); border-radius: 10px; }
-.phone video { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; object-fit: contain; background: var(--bg); }
+.bubble { position: absolute; left: 8%; right: 8%; bottom: 13%; padding: 6px 10px; text-align: center; font: 800 .88rem/1.35 var(--font-display); color: #fff; background: rgba(10,8,8,.74); border-radius: 10px; }
+.phone video { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; object-fit: contain; background: #0a0808; }
 /* ---- preview and render panel ---- */
 .stage { display: grid; grid-auto-rows: max-content; gap: var(--space-3); min-width: 0; }
 .stage-head { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; margin: 0; }
