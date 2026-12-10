@@ -1,4 +1,17 @@
 /* More sheet for the bottom bar. Navigation highlighting itself lives in route() (app.js). */
+/* Theme toggle: saved in localStorage; the inline script in <head> applies it (or the system setting) before first paint. */
+(() => {
+  const root = document.documentElement;
+  const buttons = document.querySelectorAll(".theme-toggle");
+  const sync = () => buttons.forEach((b) => b.setAttribute("aria-pressed", root.dataset.theme === "light"));
+  buttons.forEach((b) => b.addEventListener("click", () => {
+    root.dataset.theme = root.dataset.theme === "light" ? "dark" : "light";
+    try { localStorage.setItem("theme", root.dataset.theme); } catch { /* private mode: keep for this visit only */ }
+    sync();
+  }));
+  sync();
+})();
+
 (() => {
   const sheet = document.getElementById("moreSheet");
   const more = document.getElementById("btnMore");

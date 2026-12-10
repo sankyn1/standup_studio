@@ -1,6 +1,6 @@
 /* App shell: sidebar (>=1024), icon rail (768-1023), bottom bar (<768). Tokens only. */
 /* bottom bar height (without safe-area inset), shared by sticky offsets below */
-:root { --bar-h: 56px; }
+:root { --bar-h: 56px; --bar-top: calc(var(--bar-h) + 1px); } /* --bar-top adds the bar's 1px top border */
 .shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100dvh; }
 .shell-main { width: min(1120px, 100% - 48px); margin-inline: auto; padding-block: var(--space-6) var(--space-8); min-width: 0; }
 .shell-main:focus { outline: none; }
@@ -23,6 +23,8 @@
 }
 .nav-link:hover { background: var(--surface-2); color: var(--text); }
 .nav-link[aria-current="page"] { background: var(--primary); color: var(--on-primary); }
+.nav-foot { margin-top: auto; }
+.nav-link[aria-pressed="true"] { color: var(--text); }
 .nav-link .ic { width: 20px; height: 20px; }
 .nav-link .count { margin-left: auto; }
 .nav-link[aria-current="page"] .count { background: var(--on-primary); color: var(--text); }
@@ -63,8 +65,10 @@
   .sidebar { display: none; }
   .shell-main { width: calc(100% - 32px); padding-bottom: calc(var(--bar-h) + var(--space-6) + env(safe-area-inset-bottom)); }
   /* sticky screen bars must sit above the fixed bottom bar */
-  .actions { bottom: calc(var(--bar-h) + env(safe-area-inset-bottom)); }
-  .stage .progress, .stage .msg { bottom: calc(var(--bar-h) + 82px + env(safe-area-inset-bottom)); }
+  .actions { bottom: calc(var(--bar-top) + env(safe-area-inset-bottom)); }
+  .stage .progress, .stage .msg { bottom: calc(var(--bar-top) + 82px + env(safe-area-inset-bottom)); }
+  .stage:has(.actions .btn.good:not([hidden])) :is(.progress, .msg) { bottom: calc(var(--bar-top) + 132px + env(safe-area-inset-bottom)); }
+  .toast-region { top: var(--space-4); bottom: auto; }
   textarea, input, button { scroll-margin-bottom: calc(var(--bar-h) + 96px + env(safe-area-inset-bottom)); }
   .bottombar {
     position: fixed; inset: auto 0 0 0; z-index: var(--z-nav); display: grid; grid-template-columns: repeat(5, 1fr);

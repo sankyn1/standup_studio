@@ -9,6 +9,7 @@
   const has = (expr) => !!mk.draft.images[expr];
   const show = (text, ok = false) => {
     const node = $("mkMsg");
+    if (ok && text) { node.hidden = true; node.textContent = ""; node.classList.remove("ok"); toast(text, "success"); return; }
     node.hidden = !text;
     node.textContent = text || "";
     node.classList.toggle("ok", ok);

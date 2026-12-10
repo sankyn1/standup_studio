@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="dark light">
+  <script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark")}catch(e){}</script>
   <title>Standup Studio</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='8' y='2' width='8' height='13' rx='4' fill='%23ff4fa3'/%3E%3Cpath d='M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8' stroke='%23ffb84d' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="tokens.css">
@@ -14,6 +15,7 @@
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 3a9 9 0 0 1 0 18z"/></symbol>
   <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></symbol>
@@ -54,6 +56,9 @@
         <a class="nav-link" href="#library" data-tab="library" title="Library" aria-label="Library"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg><span class="label">Library</span><span class="count" id="libCount" hidden></span></a>
       </div>
     </nav>
+    <div class="nav-group nav-foot">
+      <button type="button" class="nav-link theme-toggle" aria-pressed="false" title="Light theme" aria-label="Light theme"><svg class="ic" aria-hidden="true"><use href="#i-theme"/></svg><span class="label">Light theme</span></button>
+    </div>
   </aside>
 
   <nav class="bottombar" aria-label="Main">
@@ -71,6 +76,7 @@
         <a class="nav-link" href="#characters" data-tab="characters" title="Characters" aria-label="Characters"><svg class="ic" aria-hidden="true"><use href="#i-face"/></svg><span class="label">Characters</span></a>
         <a class="nav-link" href="#library" data-tab="library" title="Library" aria-label="Library"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg><span class="label">Library</span></a>
       <button type="button" class="nav-link" id="btnMoreVoices"><svg class="ic" aria-hidden="true"><use href="#i-voice"/></svg><span class="label">Voices</span></button>
+      <button type="button" class="nav-link theme-toggle" aria-pressed="false" title="Light theme" aria-label="Light theme"><svg class="ic" aria-hidden="true"><use href="#i-theme"/></svg><span class="label">Light theme</span></button>
     </div>
   </dialog>
 
@@ -869,6 +875,8 @@
   </section>
 </main>
 </div>
+
+<div class="toast-region" id="toastRegion" role="status" aria-live="polite" aria-atomic="false"></div>
 
 <dialog id="viewer" aria-labelledby="viewerTitle">
   <div class="viewer-head">

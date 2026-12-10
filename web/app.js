@@ -49,12 +49,30 @@ function icon(name) {
   svg.append(use);
   return svg;
 }
+/* Toasts: transient success notes. aria-live polite, auto-dismiss, never move focus. */
+function toast(text, kind = "success") {
+  const region = $("toastRegion");
+  if (!region || !text) return;
+  while (region.children.length >= 3) region.firstElementChild.remove();
+  const node = el("div", { className: "toast " + kind });
+  const close = el("button", { className: "icon-btn", type: "button" }, icon("close"));
+  close.setAttribute("aria-label", "Dismiss notification");
+  const remove = () => { clearTimeout(timer); node.remove(); };
+  const timer = setTimeout(remove, 4500);
+  close.addEventListener("click", remove);
+  node.append(el("span", { className: "toast-body", textContent: text }), close);
+  region.appendChild(node);
+}
+/* Errors stay inline next to the field (role="alert"). Success notes (ok === true) become a toast,
+   except inside a dialog (its top layer would cover the toast) and for the VoxCPM connection status line. */
 function say(id, text, ok = false) {
   const node = $(id);
-  node.hidden = !text;
-  node.textContent = text || "";
+  const asToast = ok === true && !!text && !node.closest("dialog") && id !== "voxStatusMsg";
+  node.hidden = !text || asToast;
+  node.textContent = asToast ? "" : text || "";
   node.classList.toggle("ok", ok === true);
   node.classList.toggle("msg-info", ok === "info"); // neutral note, not an error
+  if (asToast) toast(text, "success");
 }
 const imageUrl = (charId, expr) => `/api/characters/${encodeURIComponent(charId)}/${encodeURIComponent(expr)}?v=${state.version || 0}`;
 const current = () => state.characters.find((c) => c.id === state.character);
@@ -62,10 +80,18 @@ const current = () => state.characters.find((c) => c.id === state.character);
 /* ---------------------------------------------------------------- navigation */
 let routed = false;
 function route() {
-  /* stepper anchors (#s-...) only scroll to a card on the current screen: keep the screen */
-  if (routed && location.hash.startsWith("#s-")) { document.getElementById(location.hash.slice(1))?.scrollIntoView(); return; }
+  /* After the first route, #s-... (stepper) and #main (skip link) only scroll within the page.
+     If the #s- card belongs to another screen (Back into an old stepper entry), show that screen instead. */
+  const id = location.hash.slice(1);
+  let owner = null;
+  if (routed && (id.startsWith("s-") || id === "main")) {
+    const target = document.getElementById(id);
+    const view = target?.closest('[id^="view-"]');
+    if (!view || !view.hidden) { if (id !== "main") target?.scrollIntoView(); return; }
+    owner = view.id.slice(5);
+  }
   routed = true;
-  const tab = ["#conversation", "#movie", "#cinema", "#stage", "#library", "#characters"].includes(location.hash) ? location.hash.slice(1) : "create";
+  const tab = owner || (["#conversation", "#movie", "#cinema", "#stage", "#library", "#characters"].includes(location.hash) ? location.hash.slice(1) : "create");
   ["create", "conversation", "movie", "cinema", "stage", "library", "characters"].forEach((v) => { $("view-" + v).hidden = tab !== v; });
   document.querySelectorAll("[data-tab]").forEach((a) => {
     if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
@@ -77,6 +103,7 @@ function route() {
   if (tab === "library") loadVideos();
   document.dispatchEvent(new CustomEvent("tab", { detail: tab }));
   window.scrollTo(0, 0);
+  if (owner) document.getElementById(id).scrollIntoView();
 }
 
 /* ---------------------------------------------------------------- audio */

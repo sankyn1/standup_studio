@@ -14,18 +14,18 @@
   background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--radius-md);
   transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
 }
-.btn:hover:not(:disabled):not(.busy) { background: var(--surface-3); border-color: var(--primary); }
-.btn:active:not(:disabled):not(.busy) { transform: scale(.98); }
+.btn:hover:not(:disabled):not(.busy):not([aria-disabled="true"]) { background: var(--surface-3); border-color: var(--primary); }
+.btn:active:not(:disabled):not(.busy):not([aria-disabled="true"]) { transform: scale(.98); }
 .btn:disabled, .btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 .btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-.btn.primary:hover:not(:disabled):not(.busy) { background: var(--primary-hover); border-color: var(--primary-hover); }
+.btn.primary:hover:not(:disabled):not(.busy):not([aria-disabled="true"]) { background: var(--primary-hover); border-color: var(--primary-hover); }
 .btn.good { background: var(--success); border-color: var(--success); color: var(--on-primary); }
-.btn.good:hover:not(:disabled):not(.busy) { background: var(--success); border-color: var(--text); }
+.btn.good:hover:not(:disabled):not(.busy):not([aria-disabled="true"]) { background: var(--success); border-color: var(--text); }
 .btn.ghost { background: transparent; border-color: var(--border-strong); }
-.btn.ghost:hover:not(:disabled):not(.busy) { background: var(--surface-2); }
+.btn.ghost:hover:not(:disabled):not(.busy):not([aria-disabled="true"]) { background: var(--surface-2); }
 .btn.danger { background: transparent; border-color: var(--danger); color: var(--danger); }
-.btn.danger:hover:not(:disabled):not(.busy) { background: var(--danger); border-color: var(--danger); color: var(--on-primary); }
-.btn.small { min-height: 40px; padding: 0 var(--space-4); font-size: var(--fs-sm); }
+.btn.danger:hover:not(:disabled):not(.busy):not([aria-disabled="true"]) { background: var(--danger); border-color: var(--danger); color: var(--on-primary); }
+.btn.small { min-height: 44px; padding: 0 var(--space-4); font-size: var(--fs-sm); }
 .btn.block { width: 100%; }
 .btn.busy { cursor: progress; }
 .btn.busy::before { content: ""; width: 16px; height: 16px; flex: none; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
@@ -149,22 +149,20 @@ button.step:disabled { opacity: .45; cursor: not-allowed; }
 .skeleton { position: relative; overflow: hidden; min-height: 1em; background: var(--surface-2); border-radius: var(--radius-sm); }
 .skeleton::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, var(--surface-3), transparent); animation: shimmer 1.4s var(--ease-out) infinite; }
 
-/* toast: container is an aria-live region, JS arrives in a later task */
+/* toast: #toastRegion is the aria-live region; toast() in app.js adds and removes items */
 .toast-region { position: fixed; right: var(--space-4); bottom: var(--space-4); z-index: var(--z-toast); display: grid; gap: var(--space-2); width: min(380px, 100% - 2 * var(--space-4)); pointer-events: none; }
 .toast { pointer-events: auto; display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) var(--space-4); color: var(--text); font-size: var(--fs-sm); background: var(--surface-3); border: 1px solid var(--border-strong); border-left: 4px solid var(--info); border-radius: var(--radius-md); box-shadow: var(--shadow-3); animation: toast-in var(--dur-base) var(--ease-out); }
 .toast.success { border-left-color: var(--success); }
 .toast.error { border-left-color: var(--danger); }
 .toast.warn { border-left-color: var(--accent-amber); }
-.toast-title { display: block; font-weight: 700; }
 .toast > .icon-btn { width: 32px; height: 32px; margin: -4px -8px -4px auto; background: transparent; border-color: transparent; }
 
-/* modal: native <dialog> panel and backdrop (viewer and VoxCPM modals), plus a class form */
-dialog, .modal { width: min(440px, 100% - 24px); max-height: calc(100dvh - 24px); padding: var(--space-4); color: var(--text); background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-3); }
+/* modal: native <dialog> panel and backdrop (viewer and VoxCPM modals) */
+dialog { width: min(440px, 100% - 24px); max-height: calc(100dvh - 24px); padding: var(--space-4); color: var(--text); background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-3); }
 dialog[open] { animation: modal-in var(--dur-base) var(--ease-out); }
-dialog::backdrop, .modal-backdrop { background: color-mix(in srgb, var(--bg) 82%, transparent); }
-.modal { position: fixed; inset: 0; margin: auto; height: fit-content; z-index: var(--z-modal); }
-.viewer-head, .modal-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
-.viewer-head h2, .modal-head h2 { overflow-wrap: anywhere; }
+dialog::backdrop { background: color-mix(in srgb, var(--bg) 82%, transparent); }
+.viewer-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
+.viewer-head h2 { overflow-wrap: anywhere; }
 dialog video { display: block; width: 100%; max-height: calc(100dvh - 190px); margin-bottom: var(--space-3); background: var(--bg); border-radius: 10px; }
 
 @media (prefers-reduced-motion: reduce) {

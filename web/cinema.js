@@ -746,6 +746,7 @@
     }
     $("cinProgress").hidden = false;
     $("cinBarFill").style.width = "2%";
+    $("cinBarFill").parentElement.setAttribute("aria-valuenow", 2);
     $("cinProgressPct").textContent = "2%";
     $("cinProgressMsg").textContent = draft ? "Starting 720p Draft" : "Starting 1080p Cinema Master";
     $("cinBtnDraft").disabled = true;
