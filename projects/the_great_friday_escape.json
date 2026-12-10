@@ -1,0 +1,84 @@
+{
+  "id": "the_great_friday_escape",
+  "title": "The Great Friday Escape",
+  "cast": [
+    {
+      "char": "vikram",
+      "voice": "kokoro:am_adam",
+      "speed": "normal"
+    },
+    {
+      "char": "meera",
+      "voice": "kokoro:af_bella",
+      "speed": "normal"
+    },
+    {
+      "char": "kabir",
+      "voice": "kokoro:am_puck",
+      "speed": "fast"
+    },
+    {
+      "char": "chintu",
+      "voice": "kokoro:bm_george",
+      "speed": "slow"
+    }
+  ],
+  "scenes": [
+    {
+      "name": "THE FRIDAY ESCAPE PLAN",
+      "location": "office",
+      "transition": "cut",
+      "bgm": "quirky",
+      "bgm_volume": 0.22,
+      "sfx_volume": 0.45,
+      "layout": "stage",
+      "script": "[cam: wide]\nKabir: [excited] [action: jump] Guys! It's Friday! I have a master plan. We leave this office at three and nobody notices!\nVikram: [deadpan] Impressive. You have been here for six months and still think anyone notices your presence.\nMeera: [laugh] [action: clap] Let him dream, Vikram. Dreams are the only thing Kabir completes on time.\nKabir: [angry] [action: point] Excuse me! I completed my last project!\nChintu: [confused] [action: walk] Which project?\nKabir: [smug] The project of surviving this office.\nVikram: [sarcastic] Congratulations. The company has decided not to renew your survival contract.\nMeera: [teasing] So what's the escape plan, genius?\nKabir: [smug] Simple. We tell the boss we have an urgent personal emergency.\nChintu: [thinking] I have an emergency.\nVikram: [shock] What happened?\nChintu: [deadpan] My weekend is getting shorter.\nMeera: [laugh] That's not an emergency. That's a national tragedy."
+    },
+    {
+      "name": "THE BOSS IS WATCHING",
+      "location": "office",
+      "transition": "whip_pan",
+      "bgm": "tense",
+      "bgm_volume": 0.22,
+      "sfx_volume": 0.45,
+      "layout": "cutaway",
+      "script": "[cam: closeup]\nKabir: [excited] [action: typing] I am sending the message now. \"Dear Boss, we have a very urgent family situation.\"\nVikram: [confused] What family situation?\nKabir: [smug] We are a family, right?\nMeera: [sarcastic] Yes. A dysfunctional family with salary deductions.\nChintu: [thinking] If we are family, can I borrow money from the boss?\nVikram: [deadpan] You can borrow unemployment.\n[sfx: ping]\nKabir: [shock] [action: jump] WAIT! Boss replied!\nMeera: [confused] What did he say?\nKabir: [sad] He said, \"Of course. Take care. But before leaving, please finish the weekend deployment.\"\nVikram: [shock] Weekend deployment?!\nChintu: [deadpan] [action: shrug] Is the weekend also working now?\nMeera: [angry] [action: facepalm] I knew it! Even Saturday has joined this company!\nVikram: [sarcastic] At this point, Sunday probably has a performance review.\nKabir: [action: cross_arms] [angry] I refuse! My weekend is not available for meetings!"
+    },
+    {
+      "name": "THE PERFECT DISAPPEARANCE",
+      "location": "office",
+      "transition": "crossfade",
+      "bgm": "upbeat",
+      "bgm_volume": 0.22,
+      "sfx_volume": 0.45,
+      "layout": "stage",
+      "script": "[cam: wide]\nVikram: [smug] New plan. We leave one person behind to make it look like the office is still running.\nMeera: [teasing] Great. Kabir can stay.\nKabir: [shock] WHY ME?!\nMeera: [sarcastic] Because you have the most experience doing absolutely nothing.\nChintu: [thinking] I can stay.\nVikram: [confused] Why would you volunteer?\nChintu: [deadpan] Because I have already packed my lunch for tomorrow. I don't want to waste it.\nKabir: [excited] [action: run] Guys! The boss is coming! Everybody act busy!\n[sfx: footsteps]\nMeera: [action: typing] [action: shrug] I am typing so fast, even I don't know what I am writing!\nVikram: [action: cross_arms] [smug] Perfect. I am looking at a spreadsheet with complete confidence.\nChintu: [action: sit] [deadpan] I have opened the calculator. Nobody suspects a calculator.\nKabir: [action: dance] [excited] I am pretending to attend an important video meeting!\n[sfx: door_slam]\nMeera: [shock] Oh no! That's the boss!\nVikram: [action: facepalm] [sarcastic] Kabir, why are you dancing?\nKabir: [confused] [shrug] Team building exercise?"
+    },
+    {
+      "name": "THE FINAL TWIST",
+      "location": "office",
+      "transition": "whip_pan",
+      "bgm": "upbeat",
+      "bgm_volume": 0.22,
+      "sfx_volume": 0.45,
+      "layout": "cutaway",
+      "script": "[cam: wide]\nChintu: [deadpan] [action: point] Guys, the boss is not here.\nMeera: [shock] What?!\nVikram: [thinking] Then who just slammed the door?\nKabir: [sad] [action: walk] Probably my hopes and dreams leaving the building.\n[sfx: phone_ring]\nVikram: [action: phone_hold] [confused] Wait. I got a message from the boss.\nMeera: [teasing] What now? Another deployment?\nVikram: [shock] No. He says everyone can leave early today!\nKabir: [excited] [action: jump] YES! FREEDOM! THE WEEKEND IS SAVED!\nChintu: [thinking] One question. If we leave early, do we get paid for the hours we didn't work?\nMeera: [deadpan] Chintu, please stop giving the universe new ideas.\nKabir: [action: run] [excited] [sfx: footsteps] I am leaving before he changes his mind!\nVikram: [smug] [action: walk] Finally. A happy ending.\n[sfx: ping]\nMeera: [shock] Wait! Another message!\nKabir: [confused] [action: stop] What does it say?!\nMeera: [deadpan] \"Since everyone is leaving early, Monday's working hours will start at seven in the morning.\"\nVikram: [shock] [cam: closeup] SEVEN?!\nChintu: [thinking] [action: shrug] So technically, we are not getting a long weekend. We are just getting a longer Monday.\nKabir: [action: facepalm] [sad] I am going to update my resume.\nMeera: [sarcastic] Put \"professional weekend survivor\" under skills.\nVikram: [deadpan] And under experience, write \"survived one Friday, almost.\"\nChintu: [smug] [action: clap] Guys, I have a better idea. Let's start our own company.\nKabir: [excited] Finally! A business idea! What will we do?\nChintu: [deadpan] Close the office on Fridays.\nMeera: [laugh_hard] [action: laugh_hard] Now THAT is a company I would invest my happiness in!\n[cam: wide]\nVikram: [smug] [action: walk] Meeting over. Everyone go home.\nKabir: [excited] [action: run] BEST BOSS EVER!\nChintu: [deadpan] But Vikram is not the boss.\nMeera: [laugh] Exactly. And that's why we are still employed.\n[sfx: record_scratch]\n[cam: closeup]\nVikram: [shock] WAIT! WHO APPROVED THIS EPISODE?!"
+    }
+  ],
+  "aspect": "16:9",
+  "quality": "draft",
+  "fps": 60,
+  "subtitle_style": "cinema",
+  "cinema_cam": true,
+  "face_each_other": true,
+  "max_chars": 52,
+  "workers": 5,
+  "draft": true,
+  "sign": "",
+  "end_text": "Subscribe @micd.own for Part 2!",
+  "watermark_on": true,
+  "watermark_name": "Mic Down",
+  "watermark_handle": "@micd.own",
+  "watermark_pos": "center-top",
+  "watermark_opacity": 0.8
+}

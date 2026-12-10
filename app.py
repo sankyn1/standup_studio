@@ -11,6 +11,7 @@ from studio.expressions import FALLBACK, resolve
 from studio.character import list_characters, Character
 from studio.config import CHAR_DIR, FONT_DIR, OUT_DIR, ROOT
 from studio.maker_api import make_router
+from studio.cinema_api import make_cinema_router
 from studio.pipeline import analyze, speak, speak_dialogue
 from studio.render import render_video
 from studio import movie as MV
@@ -37,6 +38,9 @@ SPEAK_LOCK = threading.Lock()    # the voice models are shared, so one script is
 
 def _default_workers():
     return max(1, min(4, (os.cpu_count() or 2) // 2))
+
+
+app.include_router(make_cinema_router(JOBS, RENDER_LOCK, SPEAK_LOCK, _default_workers))
 
 
 def _character(char_id):

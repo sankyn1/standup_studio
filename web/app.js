@@ -60,14 +60,15 @@ const current = () => state.characters.find((c) => c.id === state.character);
 
 /* ---------------------------------------------------------------- navigation */
 function route() {
-  const tab = ["#conversation", "#movie", "#stage", "#library", "#characters"].includes(location.hash) ? location.hash.slice(1) : "create";
-  ["create", "conversation", "movie", "stage", "library", "characters"].forEach((v) => { $("view-" + v).hidden = tab !== v; });
+  const tab = ["#conversation", "#movie", "#cinema", "#stage", "#library", "#characters"].includes(location.hash) ? location.hash.slice(1) : "create";
+  ["create", "conversation", "movie", "cinema", "stage", "library", "characters"].forEach((v) => { $("view-" + v).hidden = tab !== v; });
   document.querySelectorAll("[data-tab]").forEach((a) => {
     if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   });
   if (tab !== "create") { $("player").pause(); $("stageVideo").pause(); }
   if (tab !== "conversation") { $("convPlayer").pause(); $("convVideo").pause(); }
   if (tab !== "movie") { const mv = $("mvVideo"); if (mv) mv.pause(); }
+  if (tab !== "cinema") { const cv = $("cinVideo"); if (cv) cv.pause(); }
   if (tab === "library") loadVideos();
   document.dispatchEvent(new CustomEvent("tab", { detail: tab }));
   window.scrollTo(0, 0);

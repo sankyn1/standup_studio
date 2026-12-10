@@ -23,6 +23,7 @@
   <symbol id="i-stage" viewBox="0 0 24 24"><path d="M4 4h16M7 4l-2 10M17 4l2 10M12 4v6M4 20h16"/><circle cx="12" cy="14" r="2.5"/></symbol>
   <symbol id="i-conv" viewBox="0 0 24 24"><path d="M4 6a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3v-3H6a2 2 0 0 1-2-2z"/><path d="M18 9h1a2 2 0 0 1 2 2v5l-3-2h-4"/></symbol>
   <symbol id="i-movie" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 5v14M17 5v14M2 10h5M17 10h5M2 14h5M17 14h5M10 9l5 3-5 3z"/></symbol>
+  <symbol id="i-cinema" viewBox="0 0 24 24"><path d="M4 7h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><path d="M17 11l5-3v8l-5-3z"/><circle cx="7.5" cy="4.5" r="2"/><circle cx="12.5" cy="4.5" r="2"/></symbol>
 </svg>
 
 <a class="skip" href="#main">Skip to content</a>
@@ -33,6 +34,7 @@
       <a href="#create" data-tab="create"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Create</a>
       <a href="#conversation" data-tab="conversation"><svg class="ic" aria-hidden="true"><use href="#i-conv"/></svg>Conversation</a>
       <a href="#movie" data-tab="movie"><svg class="ic" aria-hidden="true"><use href="#i-movie"/></svg>Movie</a>
+      <a href="#cinema" data-tab="cinema"><svg class="ic" aria-hidden="true"><use href="#i-cinema"/></svg>Cinema V2</a>
       <a href="#stage" data-tab="stage"><svg class="ic" aria-hidden="true"><use href="#i-stage"/></svg>Stage</a>
       <a href="#characters" data-tab="characters"><svg class="ic" aria-hidden="true"><use href="#i-face"/></svg>Characters</a>
       <a href="#library" data-tab="library"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg>Library <span class="count" id="libCount" hidden></span></a>
@@ -403,6 +405,173 @@
     </div>
   </section>
 
+  <!-- ================= CINEMA V2 ================= -->
+  <section id="view-cinema" class="view" hidden>
+    <div class="hero">
+      <h1>Cinema V2 Studio</h1>
+      <p>Multi-angle 2D animation with scrolling parallax worlds, moving cars &amp; trains, custom AI backgrounds, and inline voice recording + auto TTS.</p>
+    </div>
+
+    <div class="layout">
+      <div class="steps">
+
+        <!-- Step 0: AI Auto-Import + AI Background Studio -->
+        <section class="card cin-import-card" aria-labelledby="h-cin0">
+          <div class="card-head">
+            <span class="num">AI</span>
+            <h2 id="h-cin0">AI Cinema Script &amp; Backgrounds</h2>
+            <div class="cin-head-btns">
+              <button type="button" class="btn small ghost" id="cinBtnPrompt">Copy AI Script Prompt</button>
+              <button type="button" class="btn small" id="cinBtnToggleBgStudio">+ Custom / AI BG</button>
+            </div>
+          </div>
+
+          <div class="cin-bg-studio" id="cinBgStudio" hidden>
+            <div class="cin-bg-studio-grid">
+              <div>
+                <h3 class="cin-sub-h">1. Generate an AI Background Prompt</h3>
+                <label class="field"><span>Describe location</span>
+                  <input type="text" id="cinBgDesc" placeholder="e.g. Busy Mumbai street tea stall with rainy awnings and auto-rickshaws"></label>
+                <div class="grid2">
+                  <label class="field"><span>Mood / Light</span>
+                    <select id="cinBgMood">
+                      <option value="daylight" selected>Daylight</option>
+                      <option value="night">Night / Neon</option>
+                      <option value="sunset">Golden Sunset</option>
+                      <option value="cozy_indoor">Warm Indoor</option>
+                      <option value="dramatic">Dramatic Rim</option>
+                    </select>
+                  </label>
+                  <label class="field"><span>Setting</span>
+                    <select id="cinBgEnv">
+                      <option value="outdoor" selected>Outdoor Scenery</option>
+                      <option value="indoor">Indoor Room</option>
+                    </select>
+                  </label>
+                </div>
+                <label class="check"><input type="checkbox" id="cinBgSeamless" checked><span>Seamless horizontal panorama (for driving / running / train scroll)</span></label>
+                <div class="cap-bar">
+                  <button type="button" class="btn small primary" id="cinBtnCopyBgPrompt">Copy AI Image Prompt</button>
+                  <span class="hint" id="cinBgPromptOut" hidden></span>
+                </div>
+              </div>
+              <div>
+                <h3 class="cin-sub-h">2. Upload / Save into Cinema Backgrounds</h3>
+                <label class="field"><span>Background Name</span>
+                  <input type="text" id="cinBgUpName" placeholder="e.g. Mumbai Tea Stall"></label>
+                <div class="grid2">
+                  <label class="field"><span>Default Motion</span>
+                    <select id="cinBgUpMotion">
+                      <option value="static" selected>Static Room</option>
+                      <option value="walk_scroll">Walking Scroll</option>
+                      <option value="run_scroll">Running Scroll</option>
+                      <option value="drive_right">Driving Right</option>
+                      <option value="train_right">Train Fast Right</option>
+                    </select>
+                  </label>
+                  <label class="field"><span>Image File (PNG / JPG)</span>
+                    <input type="file" id="cinBgUpFile" accept="image/png,image/jpeg,image/webp"></label>
+                </div>
+                <button type="button" class="btn small primary" id="cinBtnUploadBg">Upload Background</button>
+                <p class="msg" id="cinBgMsg" role="alert" hidden></p>
+              </div>
+            </div>
+            <div class="cin-bg-gallery" id="cinBgGallery"></div>
+          </div>
+
+          <label class="field"><span>Paste your AI Cinema script (includes scenes, vehicles, scrolling motion, angles &amp; BG prompts)</span>
+            <textarea id="cinImportText" rows="4" placeholder="TITLE: Midnight Auto Chase&#10;CAST:&#10;- Vikram | Kokoro Adam | normal&#10;- Meera | Kokoro Heart | normal&#10;=== SCENE 1 ===&#10;LOCATION: highway_night&#10;MOTION: drive_right&#10;VEHICLE: auto_rickshaw&#10;Vikram: [shock] [action: drive] Hold tight!"></textarea></label>
+          <div class="cap-bar">
+            <button type="button" class="btn primary" id="cinBtnImport">Auto-build Cinema episode</button>
+            <button type="button" class="btn small ghost" id="cinBtnSample">Load 4-scene action sample (Sleep → Car → Train → Jog)</button>
+          </div>
+          <p class="msg" id="cinImportMsg" role="alert" hidden></p>
+        </section>
+
+        <!-- Step 1: Project, Cast & Voice Defaults -->
+        <section class="card" aria-labelledby="h-cin1">
+          <div class="card-head">
+            <span class="num">1</span>
+            <h2 id="h-cin1">Project, cast &amp; voice mode</h2>
+          </div>
+          <div class="mv-proj-bar">
+            <label class="field"><span>Movie title</span>
+              <input type="text" id="cinTitle" value="Cinema V2 Comedy Movie" maxlength="60"></label>
+            <label class="field"><span>Saved projects</span>
+              <select id="cinProjSelect"><option value="">Current unsaved</option></select></label>
+            <button type="button" class="btn small" id="cinBtnSave">Save project</button>
+          </div>
+          <p class="msg" id="cinProjMsg" role="alert" hidden></p>
+
+          <p class="hint">Pick 2–4 cast members. Set each character's default to <b>Auto AI Voice</b> or <b>Record My Voice</b> (you can also override per line inside each scene).</p>
+          <div class="conv-cast" id="cinCastGrid"></div>
+          <p class="msg" id="cinCastMsg" role="alert" hidden></p>
+
+          <div class="grid3">
+            <label class="field"><span>Aspect</span>
+              <select id="cinAspect">
+                <option value="16:9" selected>16:9 Widescreen HD</option>
+                <option value="9:16">9:16 Vertical Reel</option>
+              </select>
+            </label>
+            <label class="field"><span>Frame rate</span>
+              <select id="cinFps">
+                <option value="30" selected>30 fps (Fast HD)</option>
+                <option value="60">60 fps (Ultra Smooth)</option>
+                <option value="24">24 fps (Film)</option>
+              </select>
+            </label>
+            <label class="field"><span>Subtitles</span>
+              <select id="cinSubStyle">
+                <option value="cinema" selected>Cinema Bottom Bar</option>
+                <option value="reel">Reel Speaker Pill</option>
+              </select>
+            </label>
+          </div>
+          <div class="grid2">
+            <label class="field"><span>End credit line</span>
+              <input type="text" id="cinEndText" value="Subscribe @micd.own for Part 2!" maxlength="80"></label>
+            <div class="field">
+              <span>Camera &amp; Staging</span>
+              <label class="check"><input type="checkbox" id="cinCam" checked><span>Auto camera zooms, OTS &amp; tracking</span></label>
+              <label class="check"><input type="checkbox" id="cinFaceEachOther" checked><span>Characters face each other on set</span></label>
+            </div>
+          </div>
+        </section>
+
+        <!-- Step 2: Scenes + Parallax World + Inline Teleprompter Voice Studio -->
+        <section class="card" aria-labelledby="h-cin2">
+          <div class="card-head">
+            <span class="num">2</span>
+            <h2 id="h-cin2">Scenes, world motion &amp; inline voice studio</h2>
+            <button type="button" class="btn small primary" id="cinBtnAddScene">+ Add scene</button>
+          </div>
+          <p class="hint">Every scene lets you control background scrolling, vehicles, weather, angles, and record your own voice line-by-line right below the script.</p>
+          <div class="mv-scenes" id="cinScenes"></div>
+        </section>
+      </div>
+
+      <aside class="stage" aria-label="Cinema preview and export">
+        <div class="phone wide" id="cinStageBox">
+          <p class="bubble" id="cinPlaceholder">Load the 4-scene action sample or paste an AI script, optionally record lines in your own voice, and render!</p>
+          <video id="cinVideo" controls playsinline hidden></video>
+        </div>
+
+        <div class="progress" id="cinProgress" hidden>
+          <div class="bar"><i id="cinBarFill"></i></div>
+          <p role="status"><span id="cinProgressMsg">Starting</span><b id="cinProgressPct">0%</b></p>
+        </div>
+        <p class="msg" id="cinRenderMsg" role="alert" hidden></p>
+
+        <div class="actions">
+          <button type="button" class="btn primary block" id="cinBtnDraft">Render Fast 720p Draft (24fps)</button>
+          <button type="button" class="btn block" id="cinBtnFull">Render Master 1080p Cinema</button>
+          <a class="btn good block" id="cinBtnDownload" hidden><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download Cinema movie</a>
+        </div>
+      </aside>
+    </div>
+  </section>
+
   <!-- ================= STAGE & BRANDING ================= -->
   <section id="view-stage" class="view" hidden>
     <div class="hero">
@@ -624,5 +793,6 @@
 <script src="maker.js"></script>
 <script src="conversation.js"></script>
 <script src="movie.js"></script>
+<script src="cinema.js"></script>
 </body>
 </html>

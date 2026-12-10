@@ -4,9 +4,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT_DIR = os.path.join(ROOT, "assets", "fonts")
 SFX_DIR = os.path.join(ROOT, "assets", "sfx")
 MUSIC_DIR = os.path.join(ROOT, "assets", "music")
+BG_DIR = os.path.join(ROOT, "backgrounds")
 CHAR_DIR = os.path.join(ROOT, "characters")
 OUT_DIR = os.path.join(ROOT, "output")
 DRAFT_DIR = os.path.join(ROOT, "drafts")
+CINEMA_PROJECT_DIR = os.path.join(ROOT, "cinema_projects")
+CINEMA_CACHE_DIR = os.path.join(ROOT, "drafts", "cinema_cache")
 VOICE_DIR = os.path.join(ROOT, "voices")
 W, H, FPS = 1080, 1920, 30
 

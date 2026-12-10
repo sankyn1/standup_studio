@@ -1,0 +1,94 @@
+{
+  "id": "the_great_work_from_home_disaster",
+  "title": "The Great Work From Home Disaster",
+  "cast": [
+    {
+      "char": "vikram",
+      "voice": "kokoro:am_adam",
+      "speed": "normal"
+    },
+    {
+      "char": "meera",
+      "voice": "kokoro:bf_emma",
+      "speed": "fast"
+    },
+    {
+      "char": "kabir",
+      "voice": "kokoro:am_puck",
+      "speed": "fast"
+    },
+    {
+      "char": "chintu",
+      "voice": "kokoro:bm_george",
+      "speed": "slow"
+    }
+  ],
+  "scenes": [
+    {
+      "name": "THE PERFECT WORK FROM HOME PLAN",
+      "location": "living_room",
+      "transition": "crossfade",
+      "bgm": "upbeat",
+      "bgm_volume": 0.22,
+      "sfx_volume": 0.45,
+      "layout": "stage",
+      "script": "Vikram: [smug] Working from home is amazing. No traffic, no office politics, and unlimited coffee.\n[action: sit] [cam: wide]\nMeera: [sarcastic] You forgot the most important part... pretending to work while watching videos.\nKabir: [excited] Guys! I have a perfect productivity plan. Wake up at eight, start working at nine, finish everything by five!\nChintu: [confused] If we wake up at eight, why do we need to start working at nine? What happens during that one hour?\nVikram: [deadpan] That's called getting ready, Chintu. Something you clearly haven't experienced.\nMeera: [teasing] Kabir, did you even open your laptop yet?\nKabir: [smug] Of course! My laptop is open, my coffee is ready, and my productivity playlist is playing!\nChintu: [thinking] Then why are you sitting on the sofa?\nKabir: [shrug] Because the laptop is in the other room."
+    },
+    {
+      "name": "THE FIRST OFFICE MEETING",
+      "location": "office",
+      "transition": "whip_pan",
+      "bgm": "quirky",
+      "bgm_volume": 0.22,
+      "sfx_volume": 0.45,
+      "layout": "cutaway",
+      "script": "Vikram: [smug] Important meeting in two minutes. Everyone look professional!\n[action: cross_arms] [cam: wide]\nMeera: [angry] Kabir! Why are you wearing sunglasses during a team meeting?\nKabir: [smug] It creates a powerful CEO personality.\nChintu: [confused] Should I wear a tie on my head to look like the company logo?\nVikram: [sarcastic] Just keep your camera off. That's your best professional look.\n[sfx: phone_ring]\nMeera: [shock] Wait! The manager just joined!\nKabir: [excited] Everybody act busy! Start typing!\n[action: typing] [cam: shake]\nVikram: [deadpan] Kabir, your keyboard is upside down.\nKabir: [shock] That's why my emails were not going anywhere!\nMeera: [sarcastic] Your emails aren't going anywhere because you haven't written one!\nChintu: [thinking] If we mute ourselves, can the manager still see our laziness?\nVikram: [smug] Unfortunately, Chintu, laziness has excellent video quality."
+    },
+    {
+      "name": "THE HOME OFFICE CHAOS",
+      "location": "living_room",
+      "transition": "cut",
+      "bgm": "quirky",
+      "bgm_volume": 0.22,
+      "sfx_volume": 0.45,
+      "layout": "stage",
+      "script": "Kabir: [angry] Guys! I need complete silence! I have a very important presentation!\n[action: point] [cam: closeup]\nMeera: [teasing] Then why are you shouting?\nKabir: [confused] Because nobody is listening!\nChintu: [deadpan] I can hear you perfectly. My ears are working from home too.\nVikram: [sarcastic] Great. Now even the ears have better attendance than Kabir.\n[sfx: door_slam]\nMeera: [shock] Who opened the door? We are supposed to be working!\nKabir: [sad] It's the food delivery guy. I ordered lunch.\nVikram: [angry] Lunch? It's only ten in the morning!\nKabir: [smug] I believe in preparing for deadlines... including hunger deadlines.\nChintu: [thinking] If food arrives before lunch, does that mean we finished tomorrow's lunch early?\nMeera: [deadpan] Chintu, please stop helping. You're making the situation worse."
+    },
+    {
+      "name": "THE PRODUCTIVITY REPORT",
+      "location": "cafe",
+      "transition": "whip_pan",
+      "bgm": "tense",
+      "bgm_volume": 0.22,
+      "sfx_volume": 0.45,
+      "layout": "cutaway",
+      "script": "Vikram: [smug] Alright, team. End of the day. Let's discuss what we achieved.\n[action: point] [cam: wide]\nMeera: [confident] I completed three reports, answered twenty emails, and finished the presentation.\nKabir: [shrug] I attended two meetings, drank four coffees, and changed my wallpaper.\nChintu: [deadpan] I moved my chair from the bedroom to the living room.\nVikram: [shock] That's it? What about your actual work?\nChintu: [thinking] I was waiting for the chair to become comfortable before starting.\nMeera: [sarcastic] Fantastic. Our team has one employee, one coffee machine, and one furniture manager.\nKabir: [excited] But look at the positive side! We saved money on office rent!\nVikram: [deadpan] And spent the entire day proving why offices exist.\nChintu: [confused] So... tomorrow are we working from home again?\nMeera: [angry] Absolutely not! Tomorrow we're going to the office!\nKabir: [shock] But what about the traffic?\nVikram: [smug] At least in traffic, you can't pretend to be working."
+    },
+    {
+      "name": "THE MIC DOWNN SIGN-OFF",
+      "location": "stage",
+      "transition": "crossfade",
+      "bgm": "upbeat",
+      "bgm_volume": 0.22,
+      "sfx_volume": 0.45,
+      "layout": "stage",
+      "script": "Vikram: [smug] Still watching? Congratulations! You've been more productive than Kabir today.\nMeera: [teasing] If you enjoyed this disaster, hit like and subscribe to Mic Downn!\nKabir: [excited] We bring you a brand-new comedy episode every single day, sharp eight PM!\nChintu: [confused] Eight PM? Is that when the office closes or when the comedy starts?\nVikram: [sarcastic] That's when your notifications should start working.\nMeera: [smug] Turn on notifications so you never miss our next episode!\nKabir: [excited] And tell us your next episode idea in the comments! We might turn it into a movie!\nChintu: [deadpan] Can we make a movie about people who work while sleeping?\nVikram: [sarcastic] That's already Kabir's documentary!\nMeera: [laugh] See you tomorrow at eight PM!\nKabir: [excited] Like, subscribe, and stay tuned!\nChintu: [deadpan] Now excuse me... I have to go home. I'm already home."
+    }
+  ],
+  "aspect": "16:9",
+  "quality": "hd",
+  "fps": 60,
+  "subtitle_style": "cinema",
+  "cinema_cam": true,
+  "face_each_other": true,
+  "max_chars": 52,
+  "workers": 5,
+  "draft": false,
+  "sign": "",
+  "end_text": "Like, subscribe, and join us daily at sharp eight PM! Turn on notifications!",
+  "watermark_on": true,
+  "watermark_name": "Mic Down",
+  "watermark_handle": "@micd.own",
+  "watermark_pos": "center-top",
+  "watermark_opacity": 0.8
+}

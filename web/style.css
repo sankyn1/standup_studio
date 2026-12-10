@@ -345,3 +345,25 @@ dialog video { display: block; width: 100%; max-height: calc(100dvh - 190px); ma
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
 }
+
+/* Cinema V2 Studio extensions */
+.cin-head-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.cin-bg-studio { margin: 12px 0 16px; padding: 14px; background: rgba(15, 19, 29, 0.72); border: 1px solid var(--border); border-radius: 12px; display: grid; gap: 14px; }
+.cin-bg-studio-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.cin-sub-h { margin: 0 0 8px; font-size: .92rem; color: var(--amber); }
+.cin-bg-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; max-height: 220px; overflow-y: auto; padding-top: 8px; border-top: 1px solid var(--border); }
+.cin-bg-thumb { display: grid; gap: 4px; padding: 5px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; text-align: left; font-size: .75rem; color: var(--text); }
+.cin-bg-thumb img { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 5px; display: block; }
+.cin-bg-thumb.custom { border-color: #3dd7ff; }
+.cin-bg-prompt-box { margin: 8px 0; padding: 10px 12px; background: rgba(61, 215, 255, .08); border: 1px dashed rgba(61, 215, 255, .45); border-radius: 10px; display: grid; gap: 6px; font-size: .82rem; }
+.cin-scene-preview { width: 140px; aspect-ratio: 16/9; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); flex-shrink: 0; }
+.cin-voice-studio { margin-top: 10px; padding: 10px 12px; background: rgba(10, 13, 22, .65); border: 1px solid var(--border); border-radius: 10px; display: grid; gap: 8px; }
+.cin-voice-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .86rem; color: var(--muted); }
+.cin-line-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.cin-line-text { font-size: .88rem; line-height: 1.35; overflow-wrap: anywhere; }
+.cin-line-ctrl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.cin-rec-btn.recording { background: #e53935 !important; border-color: #ff6b6b !important; color: #fff !important; animation: cin-pulse 1s infinite; }
+.cin-rec-meter { height: 6px; width: 64px; background: rgba(255,255,255,.12); border-radius: 4px; overflow: hidden; }
+.cin-rec-meter > i { display: block; height: 100%; width: 0%; background: #3ddc97; transition: width .06s linear; }
+@keyframes cin-pulse { 0%,100% { opacity: 1; } 50% { opacity: .65; } }
+@media (max-width: 720px) { .cin-line-row { grid-template-columns: 1fr; } }
