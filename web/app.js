@@ -92,7 +92,12 @@ function applySource() {
 }
 function showVoiceNote() {
   const v = state.voices.find((x) => x.id === $("voice").value);
-  $("voiceNote").textContent = v && !v.ready ? `Downloads about ${v.size_mb || 60} MB the first time.` : "";
+  if (!v) { $("voiceNote").textContent = ""; return; }
+  if (v.engine === "voxcpm") {
+    $("voiceNote").textContent = v.ready ? "Local VoxCPM server online." : "Start VoxCPM server (click 'VoxCPM' in top bar).";
+    return;
+  }
+  $("voiceNote").textContent = !v.ready ? `Downloads about ${v.size_mb || 60} MB the first time.` : "";
 }
 function setAudio(file) {
   if (!file || source() !== "file") return;
@@ -584,11 +589,72 @@ async function init() {
     $("workers").value = config.default_workers;
     state.voices = config.voices;
     state.exampleHindi = config.example_hindi;
-    $("voice").replaceChildren(...config.voices.map((v) => {
-      const option = el("option", { value: v.id, textContent: `${v.name} (${v.note})` });
-      option.dataset.name = v.name;
-      return option;
-    }));
+    function populateVoiceDropdown() {
+      const prev = $("voice").value;
+      $("voice").replaceChildren(...state.voices.map((v) => {
+        const option = el("option", { value: v.id, textContent: `${v.name} (${v.note})` });
+        option.dataset.name = v.name;
+        return option;
+      }));
+      if (prev && state.voices.some((v) => v.id === prev)) $("voice").value = prev;
+      showVoiceNote();
+    }
+    populateVoiceDropdown();
+    if (config.voxcpm) {
+      $("voxUrl").value = config.voxcpm.url || "http://127.0.0.1:8080";
+      $("voxModel").value = config.voxcpm.model || "openbmb/VoxCPM2";
+      $("voxDot")?.classList.toggle("online", !!config.voxcpm.ready);
+      say("voxStatusMsg", config.voxcpm.ready ? `Connected to VoxCPM server at ${config.voxcpm.url}` : `Server offline at ${config.voxcpm.url} (CPU note: VoxCPM runs fastest on CUDA or LAN GPU).`, !!config.voxcpm.ready);
+    }
+    $("btnVoxcpmOpen")?.addEventListener("click", async () => {
+      $("voxcpmDlg")?.showModal();
+      try {
+        const st = await api("/api/voices/voxcpm");
+        $("voxUrl").value = st.url || "http://127.0.0.1:8080";
+        $("voxModel").value = st.model || "openbmb/VoxCPM2";
+        $("voxDot")?.classList.toggle("online", !!st.ready);
+        say("voxStatusMsg", st.ready ? `Connected to VoxCPM server at ${st.url}` : `Server offline at ${st.url}. Run run_voxcpm_server.bat first.`, !!st.ready);
+      } catch { /* ignore */ }
+    });
+    $("voxcpmClose")?.addEventListener("click", () => $("voxcpmDlg")?.close());
+    $("voxBtnSaveCfg")?.addEventListener("click", async () => {
+      try {
+        const st = await api("/api/voices/voxcpm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url: $("voxUrl").value, model: $("voxModel").value }),
+        });
+        $("voxDot")?.classList.toggle("online", !!st.ready);
+        state.voices.forEach((v) => { if (v.engine === "voxcpm") v.ready = !!st.ready; });
+        showVoiceNote();
+        say("voxStatusMsg", st.ready ? `Connected to VoxCPM server at ${st.url}` : `Saved ${st.url}, but server did not respond yet.`, !!st.ready);
+      } catch (e) {
+        say("voxStatusMsg", e.message);
+      }
+    });
+    $("voxBtnClone")?.addEventListener("click", async () => {
+      const f = $("voxCloneFile")?.files?.[0];
+      if (!f) { say("voxCloneMsg", "Choose a reference WAV or MP3 clip first."); return; }
+      const fd = new FormData();
+      fd.append("file", f);
+      fd.append("name", $("voxCloneName")?.value || "Custom Clone");
+      fd.append("prompt_text", $("voxCloneText")?.value || "");
+      try {
+        const res = await fetch("/api/voices/voxcpm/clone", { method: "POST", body: fd }).then(async (r) => {
+          const j = await r.json();
+          if (!r.ok) throw new Error(j.detail || "Clone failed");
+          return j;
+        });
+        state.voices = res.voices;
+        populateVoiceDropdown();
+        $("voice").value = res.created.id;
+        showVoiceNote();
+        document.dispatchEvent(new CustomEvent("voices-updated"));
+        say("voxCloneMsg", `Added '${res.created.name}' to all screens (Create, Conversation, Movie & Cinema V2)!`, true);
+      } catch (e) {
+        say("voxCloneMsg", e.message);
+      }
+    });
     restore();
     applySource();
     showVoiceNote();

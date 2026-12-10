@@ -367,3 +367,7 @@ dialog video { display: block; width: 100%; max-height: calc(100dvh - 190px); ma
 .cin-rec-meter > i { display: block; height: 100%; width: 0%; background: #3ddc97; transition: width .06s linear; }
 @keyframes cin-pulse { 0%,100% { opacity: 1; } 50% { opacity: .65; } }
 @media (max-width: 720px) { .cin-line-row { grid-template-columns: 1fr; } }
+.vox-nav-btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.vox-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); display: inline-block; }
+.vox-dot.online { background: #3ddc97; box-shadow: 0 0 8px rgba(61,220,151,.65); }
+#voxcpmDlg { width: min(560px, 100% - 24px); }

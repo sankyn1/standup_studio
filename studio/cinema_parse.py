@@ -6,7 +6,7 @@ from .cinema_scenes import CINEMA_SCENES, MOTION_SPEEDS, VEHICLES, WEATHERS, lis
 from .dialogue import CAST_COLORS, _PREFIX_RE, _norm, infer_reactions
 from .expressions import NAMES as EXPR_NAMES
 from .script_parse import parse_script
-from .tts import VOICES
+from .tts import all_voices
 from .vector_char import list_movie_characters, load_movie_character
 
 _SCENE_HDR_RE = re.compile(r"^(?:={2,}|-{2,}|#{1,3})?\s*SCENE(?:\s+\d+)?\s*(?:[:\-–—]\s*(.*?))?\s*(?:={2,}|-{2,})?\s*$", re.IGNORECASE)
@@ -68,6 +68,8 @@ AVAILABLE VOICES (match language accurately):
   Female: Kokoro Heart, Kokoro Bella, Kokoro Emma
 - Pure Devanagari Hindi (हिंदी) dialogue (Kokoro 82M):
   Male: Kokoro Om, Kokoro Rishi | Female: Kokoro Ananya, Kokoro Kavya
+- Multilingual Expressive / Cloned Voices (Local VoxCPM, Hindi & English):
+  VoxCPM Natural, VoxCPM Expressive, VoxCPM Deep Narrator
 - Speed: slow | normal | fast
 
 AVAILABLE BACKGROUNDS (always reuse from this exact list first!):
@@ -278,8 +280,8 @@ def parse_cinema_script(raw_text):
         all_chars.setdefault(_norm(cid), (cid, False))
         all_chars.setdefault(_norm(ch.name), (cid, False))
 
-    voice_lookup = {v["name"].lower(): v["id"] for v in VOICES}
-    voice_lookup.update({v["id"].lower(): v["id"] for v in VOICES})
+    voice_lookup = {v["name"].lower(): v["id"] for v in all_voices()}
+    voice_lookup.update({v["id"].lower(): v["id"] for v in all_voices()})
 
     title = "Untitled Cinema Episode"
     aspect = "16:9"

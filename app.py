@@ -19,6 +19,7 @@ from studio.movie_parse import AI_MOVIE_PROMPT, parse_movie_script
 from studio.vector_char import list_movie_characters, load_movie_character
 from studio.vector_rig import pose_at, render_vector_actor
 from studio import tts
+from studio import voxcpm_bridge as VOXCPM
 
 WEB_DIR = os.path.join(ROOT, "web")
 UPLOAD_DIR = os.path.join(OUT_DIR, ".uploads")
@@ -73,11 +74,61 @@ def config():
         ch = Character(cid)
         chars.append({"id": cid, "name": ch.name, "expressions": ch.names()})
     script, hindi = _read_text(EXAMPLE_SCRIPT), _read_text(EXAMPLE_HINDI)
-    voices = [dict(v, ready=tts.is_ready(v["id"]), size_mb=(115 if v.get("engine") == "kokoro" else 60))
-              for v in tts.VOICES]
+    vcfg = VOXCPM.get_voxcpm_config()
+    vox_online = VOXCPM.is_voxcpm_ready(vcfg["url"], timeout=0.35)
+    voices = []
+    for v in tts.all_voices():
+        eng = v.get("engine")
+        rdy = vox_online if eng == "voxcpm" else tts.is_ready(v["id"])
+        sz = 0 if eng == "voxcpm" else (115 if eng == "kokoro" else 60)
+        voices.append(dict(v, ready=rdy, size_mb=sz))
     return {"characters": chars, "fallback": FALLBACK, "default_workers": _default_workers(),
             "has_example": os.path.exists(EXAMPLE_AUDIO) and bool(script), "example_script": script,
-            "example_hindi": hindi, "voices": voices}
+            "example_hindi": hindi, "voices": voices, "voxcpm": dict(vcfg, ready=vox_online)}
+
+
+class VoxcpmConfigReq(BaseModel):
+    url: str | None = None
+    model: str | None = None
+    steps: int | None = None
+
+
+@app.get("/api/voices/voxcpm")
+def get_voxcpm_status():
+    cfg = VOXCPM.get_voxcpm_config()
+    ready = VOXCPM.is_voxcpm_ready(cfg["url"], timeout=0.8)
+    return dict(cfg, ready=ready, voices=VOXCPM.list_voxcpm_voices())
+
+
+@app.post("/api/voices/voxcpm")
+def update_voxcpm_config(req: VoxcpmConfigReq):
+    try:
+        cfg = VOXCPM.save_voxcpm_config(url=req.url, model=req.model, steps=req.steps)
+        ready = VOXCPM.is_voxcpm_ready(cfg["url"], timeout=1.0)
+        return dict(cfg, ready=ready, voices=VOXCPM.list_voxcpm_voices())
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/voices/voxcpm/clone")
+async def clone_voxcpm_voice(
+    file: UploadFile = File(...),
+    name: str = Form("Custom Voice"),
+    prompt_text: str = Form(""),
+):
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(400, "Empty reference audio file.")
+    try:
+        created = VOXCPM.save_voxcpm_reference(name, raw, prompt_text=prompt_text)
+        cfg = VOXCPM.get_voxcpm_config()
+        ready = VOXCPM.is_voxcpm_ready(cfg["url"], timeout=0.5)
+        voices = [dict(v, ready=(ready if v.get("engine") == "voxcpm" else tts.is_ready(v["id"])),
+                       size_mb=(0 if v.get("engine") == "voxcpm" else (115 if v.get("engine") == "kokoro" else 60)))
+                  for v in tts.all_voices()]
+        return {"created": created, "voices": voices}
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 def _read_text(path):

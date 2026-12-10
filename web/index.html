@@ -39,6 +39,7 @@
       <a href="#characters" data-tab="characters"><svg class="ic" aria-hidden="true"><use href="#i-face"/></svg>Characters</a>
       <a href="#library" data-tab="library"><svg class="ic" aria-hidden="true"><use href="#i-film"/></svg>Library <span class="count" id="libCount" hidden></span></a>
     </nav>
+    <button type="button" class="btn small ghost vox-nav-btn" id="btnVoxcpmOpen" title="Configure local VoxCPM engine & clone voices"><i class="vox-dot" id="voxDot"></i>VoxCPM</button>
   </div>
 </header>
 
@@ -787,6 +788,39 @@
   </div>
   <video id="viewerVideo" controls playsinline></video>
   <a class="btn good block" id="viewerDownload"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download</a>
+</dialog>
+
+<dialog id="voxcpmDlg" aria-labelledby="voxcpmTitle">
+  <div class="viewer-head">
+    <h2 id="voxcpmTitle">Local VoxCPM Engine &amp; Cloned Voices</h2>
+    <button type="button" class="icon-btn" id="voxcpmClose" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+  </div>
+  <p class="hint">VoxCPM supports Hindi + English + zero-shot voice cloning across Create, Conversation, Movie &amp; Cinema V2. Start <code>run_voxcpm_server.bat</code> locally or point to any GPU/LAN VoxCPM server.</p>
+  <p class="msg" id="voxStatusMsg" role="status"></p>
+  <div class="grid2">
+    <label class="field"><span>VoxCPM Server URL</span>
+      <input type="url" id="voxUrl" value="http://127.0.0.1:8080" placeholder="http://127.0.0.1:8080"></label>
+    <label class="field"><span>Model ID</span>
+      <input type="text" id="voxModel" value="openbmb/VoxCPM2" placeholder="openbmb/VoxCPM2"></label>
+  </div>
+  <div class="cap-bar" style="margin-bottom:14px">
+    <button type="button" class="btn small primary" id="voxBtnSaveCfg">Save &amp; Test Server</button>
+    <small class="hint">Tip: Run <code>run_voxcpm_server.bat</code> on Windows (needs Python 3.10–3.12).</small>
+  </div>
+  <hr style="border:0;border-top:1px solid var(--border);margin:12px 0">
+  <h3 class="cin-sub-h">Clone a Custom Voice (Available on All Screens)</h3>
+  <div class="grid2">
+    <label class="field"><span>Clone Voice Name</span>
+      <input type="text" id="voxCloneName" placeholder="e.g. My Voice or Deepak"></label>
+    <label class="field"><span>Reference Audio (5–15s WAV / MP3)</span>
+      <input type="file" id="voxCloneFile" accept="audio/*,.wav,.mp3,.m4a,.ogg"></label>
+  </div>
+  <label class="field"><span>Spoken transcript of reference audio (optional, improves clone quality)</span>
+    <input type="text" id="voxCloneText" placeholder="Exact words spoken in the sample clip"></label>
+  <div class="cap-bar">
+    <button type="button" class="btn small primary" id="voxBtnClone">Add Cloned Voice</button>
+  </div>
+  <p class="msg" id="voxCloneMsg" role="alert" hidden></p>
 </dialog>
 
 <script src="app.js"></script>

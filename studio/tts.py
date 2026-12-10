@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 
 from .config import VOICE_DIR
+from . import voxcpm_bridge as VOXCPM
 
 # Pratham and Priyamvada are CC BY-NC-SA 4.0. Rohan's licence is IIT Madras's own; see README.
 # Kokoro-82M voices are Apache 2.0.
@@ -25,6 +26,20 @@ VOICES = [
     {"id": "kokoro:bf_emma", "name": "Kokoro Emma", "note": "English UK female · Kokoro 82M", "engine": "kokoro", "voice": "bf_emma", "lang": "en-gb"},
 ]
 _VOICE_MAP = {v["id"]: v for v in VOICES}
+
+
+def all_voices():
+    """Return built-in Piper/Kokoro voices plus local VoxCPM presets and custom cloned voices."""
+    return list(VOICES) + VOXCPM.list_voxcpm_voices()
+
+
+def _find_voice(voice_id):
+    if voice_id in _VOICE_MAP:
+        return _VOICE_MAP[voice_id]
+    for v in VOXCPM.list_voxcpm_voices():
+        if v["id"] == voice_id:
+            return v
+    return None
 SPEEDS = {"slow": 1.15, "normal": 1.0, "fast": 0.87}     # multiplies the length of every sound
 _KOKORO_ASSETS = {
     "kokoro-v1.0.int8.onnx": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.int8.onnx",
@@ -63,11 +78,13 @@ def _kokoro_voices_path():
 
 
 def voice_lang(voice_id):
-    return _VOICE_MAP.get(voice_id, {}).get("lang", "hi")
+    return (_find_voice(voice_id) or {}).get("lang", "hi")
 
 
 def is_ready(voice_id):
-    meta = _VOICE_MAP.get(voice_id)
+    meta = _find_voice(voice_id)
+    if meta and meta.get("engine") == "voxcpm":
+        return VOXCPM.is_voxcpm_ready()
     if meta and meta.get("engine") == "kokoro":
         return os.path.exists(_kokoro_model_path()) and os.path.exists(_kokoro_voices_path())
     return os.path.exists(_model(voice_id)) and os.path.exists(_model(voice_id) + ".json")
@@ -137,13 +154,30 @@ def _kokoro_speaker(meta, speed):
     return _KOKORO_SR, speak
 
 
+def _voxcpm_speaker(meta, speed):
+    spd = SPEEDS[speed]
+    # Use native VoxCPM server sample rate cleanly (44.1kHz / 48kHz / 24kHz depending on model version)
+    cfg = VOXCPM.get_voxcpm_config()
+    probe_rate = 44100 if "VoxCPM2" in cfg.get("model", "") else 16000
+
+    def speak(text):
+        if not any(c.isalnum() for c in text):
+            return np.zeros(0, dtype=np.int16)
+        sr, pcm = VOXCPM.voxcpm_synthesize(text, meta, speed_scale=spd)
+        return resample_int16(pcm, sr, probe_rate) if sr != probe_rate else pcm
+
+    return probe_rate, speak
+
+
 def speaker(voice_id, speed="normal"):
     """Returns (sample_rate, speak) where speak(text) gives int16 mono samples."""
-    meta = _VOICE_MAP.get(voice_id)
+    meta = _find_voice(voice_id)
     if meta is None:
         raise ValueError("Unknown voice.")
     if speed not in SPEEDS:
         raise ValueError("Unknown speed.")
+    if meta.get("engine") == "voxcpm":
+        return _voxcpm_speaker(meta, speed)
     if meta.get("engine") == "kokoro":
         return _kokoro_speaker(meta, speed)
     try:

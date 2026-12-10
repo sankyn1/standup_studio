@@ -3,7 +3,7 @@ import re
 
 from .character import Character, list_characters
 from .dialogue import _PREFIX_RE, _norm
-from .tts import VOICES
+from .tts import all_voices
 from .vector_char import list_movie_characters, load_movie_character
 
 AI_MOVIE_PROMPT = """Write a funny 2 to 4 minute multi-scene animated comedy script formatted for Standup Studio auto-import.
@@ -20,6 +20,8 @@ AVAILABLE VOICES (pick exact voice matching script language):
   Female: Kokoro Heart, Kokoro Bella, Kokoro Emma
 - Pure Devanagari Hindi (हिंदी) dialogue (Kokoro 82M):
   Male: Kokoro Om, Kokoro Rishi | Female: Kokoro Ananya, Kokoro Kavya
+- Multilingual Expressive / Cloned Voices (Local VoxCPM, Hindi & English):
+  VoxCPM Natural, VoxCPM Expressive, VoxCPM Deep Narrator
 - Speed: slow | normal | fast
 
 AVAILABLE SCENE SETTINGS:
@@ -113,7 +115,7 @@ def _resolve_char(token, char_aliases):
 def _resolve_voice(token, default_idx=0, hindi_hint=False):
     k = _norm(token)
     if k:
-        for v in VOICES:
+        for v in all_voices():
             if k == _norm(v["id"]) or k == _norm(v["name"]) or k in _norm(v["id"]) or k in _norm(v["name"]):
                 return v["id"]
     en_defaults = ["kokoro:am_adam", "kokoro:af_heart", "kokoro:am_puck", "kokoro:bm_george"]

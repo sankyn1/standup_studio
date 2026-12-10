@@ -562,6 +562,7 @@
       $("mvStageBox").classList.toggle("wide", $("mvAspect").value === "16:9");
     });
 
+    document.addEventListener("voices-updated", () => renderCast());
     document.addEventListener("config-ready", async () => {
       try {
         const res = await api("/api/movie/characters");

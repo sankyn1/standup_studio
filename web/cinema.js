@@ -923,6 +923,7 @@
     $("cinBtnFull").addEventListener("click", () => renderCinema(false));
   }
 
+  document.addEventListener("voices-updated", () => renderCastGrid());
   document.addEventListener("tab", async (e) => {
     if (e.detail !== "cinema") return;
     if (!cin.chars.length) {

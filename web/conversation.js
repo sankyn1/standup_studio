@@ -718,6 +718,7 @@
 
     document.addEventListener("stage-sync", () => renderConvStage());
     document.addEventListener("config-ready", initConv);
+    document.addEventListener("voices-updated", () => renderCast());
     document.addEventListener("tab", (e) => {
       if (e.detail === "conversation") renderConvStage();
     });
