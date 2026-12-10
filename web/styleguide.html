@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Style guide - Standup Studio</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    main { width: min(1120px, 100% - 32px); margin: 0 auto; padding: var(--space-8) 0; display: grid; gap: var(--space-8); }
+    h2 { font-size: var(--fs-lg); margin-bottom: var(--space-3); }
+    .sw { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-3); }
+    .sw div { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3); font-size: var(--fs-sm); }
+    .sw b { display: block; font-size: var(--fs-md); }
+    .sw .r { font-variant-numeric: tabular-nums; }
+    .r { font-weight: 700; } .bad { text-decoration: underline wavy; }
+    .sp { display: flex; align-items: center; gap: var(--space-3); font-size: var(--fs-sm); margin: var(--space-1) 0; }
+    .sp i { display: block; height: 12px; background: var(--primary); border-radius: 2px; }
+    .shadows { display: flex; gap: var(--space-5); }
+    .shadows div { width: 110px; height: 70px; background: var(--surface-2); border-radius: var(--radius-md); display: grid; place-items: center; font-size: var(--fs-sm); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Style guide</h1>
+  <p style="color:var(--muted)">Throwaway page for checking tokens. Contrast ratios are computed live from the CSS variables (WCAG 2.x, minimum 4.5:1).</p>
+
+  <section><h2>Surfaces and text (text on each surface)</h2><div class="sw" id="sw-text"></div></section>
+  <section><h2>Brand and semantic colours (as text on surfaces, and on-primary on fills)</h2><div class="sw" id="sw-color"></div></section>
+
+  <section><h2>Type scale (Inter)</h2>
+    <p style="font-size:var(--fs-2xl)">32 The quick brown fox</p>
+    <p style="font-size:var(--fs-xl)">24 The quick brown fox</p>
+    <p style="font-size:var(--fs-lg)">18 The quick brown fox</p>
+    <p style="font-size:var(--fs-md)">16 The quick brown fox jumps over the lazy dog</p>
+    <p style="font-size:var(--fs-sm)">14 The quick brown fox jumps over the lazy dog</p>
+    <p style="font-size:var(--fs-xs)">12 The quick brown fox jumps over the lazy dog</p>
+    <p style="font-family:var(--font-display);font-weight:800;font-size:var(--fs-xl);margin-top:var(--space-3)">Display: Poppins ExtraBold</p>
+    <p style="font-weight:400">Inter 400</p><p style="font-weight:500">Inter 500</p><p style="font-weight:600">Inter 600</p><p style="font-weight:700">Inter 700</p>
+  </section>
+
+  <section><h2>Spacing scale</h2><div id="sp"></div></section>
+  <section><h2>Radii and shadows</h2>
+    <div class="shadows">
+      <div style="box-shadow:var(--shadow-1);border-radius:var(--radius-sm)">shadow-1 / r-sm</div>
+      <div style="box-shadow:var(--shadow-2);border-radius:var(--radius-md)">shadow-2 / r-md</div>
+      <div style="box-shadow:var(--shadow-3);border-radius:var(--radius-lg)">shadow-3 / r-lg</div>
+    </div>
+  </section>
+</main>
+<script>
+  const css = getComputedStyle(document.documentElement);
+  const v = n => css.getPropertyValue(n).trim();
+  const rgb = h => { h = h.replace('#',''); return [0,2,4].map(i => parseInt(h.substr(i,2),16)); };
+  const lum = h => { const [r,g,b] = rgb(h).map(c => { c/=255; return c <= .03928 ? c/12.92 : ((c+.055)/1.055)**2.4; }); return .2126*r + .7152*g + .0722*b; };
+  const ratio = (a,b) => { const [x,y] = [lum(a),lum(b)].sort((p,q)=>q-p); return (x+.05)/(y+.05); };
+  const cell = (label, fg, bg) => {
+    const r = ratio(v(fg), v(bg)), ok = r >= 4.5;
+    return `<div style="background:var(${bg});color:var(${fg})"><b>${label}</b>${fg} on ${bg}<br><span class="r ${ok?'ok':'bad'}">${r.toFixed(2)}:1 ${ok?'PASS':'FAIL'}</span></div>`;
+  };
+  const surf = ['--bg','--surface-1','--surface-2','--surface-3'];
+  document.getElementById('sw-text').innerHTML =
+    ['--text','--muted'].flatMap(t => surf.map(s => cell('Sample text', t, s))).join('');
+  const cols = ['--primary','--accent-amber','--info-text','--success','--danger'];
+  document.getElementById('sw-color').innerHTML =
+    cols.flatMap(c => ['--bg','--surface-1','--surface-2'].map(s => cell(c.slice(2), c, s))).join('') +
+    cell('on-primary (button text)', '--on-primary', '--primary') + cell('on-primary hover', '--on-primary', '--primary-hover');
+  document.getElementById('sp').innerHTML = [1,2,3,4,5,6,7,8].map(i =>
+    `<div class="sp"><code style="width:90px">--space-${i}</code><i style="width:var(--space-${i})"></i> ${v('--space-'+i)}</div>`).join('');
+  window.__fails = document.querySelectorAll('.bad').length;
+  document.title += ' [fails: ' + window.__fails + ']';
+</script>
+</body>
+</html>

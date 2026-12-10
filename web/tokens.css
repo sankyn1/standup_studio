@@ -1,0 +1,76 @@
+/* Design tokens. Every component uses these variables and no raw hex. */
+@font-face { font-family: Inter; src: url(/fonts/Inter-Variable.woff2) format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: Poppins; src: url(/fonts/Poppins-ExtraBold.woff2) format("woff2"); font-weight: 800; font-display: swap; }
+@font-face { font-family: Deva; src: url(/fonts/NotoSansDevanagari-ExtraBold.woff2) format("woff2"); font-weight: 800; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  /* surfaces: 3 elevation steps on a violet-tinted neutral */
+  --bg: #0b0a12;
+  --surface-1: #14121d;
+  --surface-2: #1c1a28;
+  --surface-3: #262336;
+  --border: rgba(255, 255, 255, .08);
+  --border-strong: rgba(255, 255, 255, .16);
+  /* text */
+  --text: #f4f2fa;
+  --muted: #a9a5bd;
+  /* brand and semantic */
+  --primary: #ec4899;
+  --primary-hover: #f472b6;
+  --on-primary: #1a0612;
+  --accent-amber: #f59e0b;
+  --info: #3b82f6;
+  --info-text: #7db0fa;
+  --success: #34d399;
+  --danger: #f87171;
+  /* shape */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  /* spacing (4px steps) */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-7: 28px; --space-8: 32px;
+  /* elevation */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .35);
+  --shadow-2: 0 6px 18px rgba(0, 0, 0, .4);
+  --shadow-3: 0 18px 48px rgba(0, 0, 0, .55);
+  /* motion */
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --dur-fast: 150ms;
+  --dur-base: 250ms;
+  /* layers */
+  --z-nav: 20; --z-modal: 50; --z-toast: 60;
+  /* type */
+  --font-ui: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Nirmala UI", sans-serif;
+  --font-display: Poppins, Deva, system-ui, sans-serif;
+  --fs-xs: 12px; --fs-sm: 14px; --fs-md: 16px; --fs-lg: 18px; --fs-xl: 24px; --fs-2xl: 32px;
+}
+
+/* Light theme: values only, no UI switch yet. */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f6f5fb;
+  --surface-1: #ffffff;
+  --surface-2: #f0eef8;
+  --surface-3: #e6e3f2;
+  --border: rgba(20, 16, 40, .12);
+  --border-strong: rgba(20, 16, 40, .24);
+  --text: #15121f;
+  --muted: #5b5670;
+  --primary: #be1f6e;
+  --primary-hover: #a3175e;
+  --on-primary: #ffffff;
+  --accent-amber: #92580a;
+  --info: #1d4ed8;
+  --info-text: #1d4ed8;
+  --success: #047857;
+  --danger: #b91c1c;
+  --shadow-1: 0 1px 2px rgba(20, 16, 40, .12);
+  --shadow-2: 0 6px 18px rgba(20, 16, 40, .14);
+  --shadow-3: 0 18px 48px rgba(20, 16, 40, .2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur-base: 0ms; }
+}

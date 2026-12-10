@@ -1,29 +1,22 @@
-@font-face { font-family: Poppins; src: url(/fonts/Poppins-ExtraBold.woff2) format("woff2"); font-weight: 800; font-display: swap; }
-@font-face { font-family: Deva; src: url(/fonts/NotoSansDevanagari-ExtraBold.woff2) format("woff2"); font-weight: 800; font-display: swap; }
-
+/* Tokens live in tokens.css. Old names below are aliases until Task 9. */
 :root {
-  --bg: #100b10;
-  --surface: #1a131b;
-  --surface-2: #241a26;
-  --border: #3a2b3d;
-  --text: #f7f0f5;
-  --muted: #bcaabb;
-  --pink: #ff4fa3;
-  --pink-hover: #ff72b6;
-  --amber: #ffb84d;
-  --green: #3ddc97;
-  --red: #ff8a80;
-  --on-accent: #1c0511;
-  --radius: 16px;
-  --display: Poppins, Deva, system-ui, sans-serif;
-  --body: system-ui, -apple-system, "Segoe UI", Roboto, "Nirmala UI", sans-serif;
+  --surface: var(--surface-1);
+  --pink: var(--primary);
+  --pink-hover: var(--primary-hover);
+  --amber: var(--accent-amber);
+  --green: var(--success);
+  --red: var(--danger);
+  --on-accent: var(--on-primary);
+  --radius: var(--radius-lg);
+  --display: var(--font-display);
+  --body: var(--font-ui);
 }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { scroll-behavior: smooth; }
 body {
-  margin: 0; color: var(--text); font: 16px/1.5 var(--body);
+  margin: 0; color: var(--text); font: var(--fs-md)/1.5 var(--font-ui);
   background: radial-gradient(900px 460px at 50% -120px, rgba(255,184,77,.13), transparent 70%), var(--bg);
   min-height: 100dvh;
 }
