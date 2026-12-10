@@ -1,4 +1,6 @@
 /* App shell: sidebar (>=1024), icon rail (768-1023), bottom bar (<768). Tokens only. */
+/* bottom bar height (without safe-area inset), shared by sticky offsets below */
+:root { --bar-h: 56px; }
 .shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100dvh; }
 .shell-main { width: min(1120px, 100% - 48px); margin-inline: auto; padding-block: var(--space-6) var(--space-8); min-width: 0; }
 .shell-main:focus { outline: none; }
@@ -59,13 +61,17 @@
 @media (max-width: 767px) {
   .shell { display: block; }
   .sidebar { display: none; }
-  .shell-main { width: calc(100% - 32px); padding-bottom: calc(72px + var(--space-6) + env(safe-area-inset-bottom)); }
+  .shell-main { width: calc(100% - 32px); padding-bottom: calc(var(--bar-h) + var(--space-6) + env(safe-area-inset-bottom)); }
+  /* sticky screen bars must sit above the fixed bottom bar */
+  .actions { bottom: calc(var(--bar-h) + env(safe-area-inset-bottom)); }
+  .progress, #renderMsg { bottom: calc(var(--bar-h) + 82px + env(safe-area-inset-bottom)); }
+  textarea, input, button { scroll-margin-bottom: calc(var(--bar-h) + 96px + env(safe-area-inset-bottom)); }
   .bottombar {
     position: fixed; inset: auto 0 0 0; z-index: var(--z-nav); display: grid; grid-template-columns: repeat(5, 1fr);
     padding-bottom: env(safe-area-inset-bottom); background: var(--surface-1); border-top: 1px solid var(--border);
   }
   .bottombar .nav-link {
-    flex-direction: column; justify-content: center; gap: 2px; min-height: 56px; min-width: 44px; padding: var(--space-1) 0; overflow: hidden;
+    flex-direction: column; justify-content: center; gap: 2px; min-height: var(--bar-h); min-width: 44px; padding: var(--space-1) 0; overflow: hidden;
     border-radius: 0; font-size: var(--fs-xs); text-align: center;
   }
   .bottombar .nav-link[aria-current="page"] { background: transparent; color: var(--primary); box-shadow: inset 0 2px 0 var(--primary); }

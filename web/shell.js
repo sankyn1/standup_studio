@@ -12,9 +12,12 @@
     document.getElementById("btnVoxcpmOpen").click();
   });
   sheet.addEventListener("close", () => more.focus({ preventScroll: true }));
-  document.addEventListener("tab", (e) => {
-    const inMore = ["stage", "characters", "library"].includes(e.detail);
+  const syncMore = () => {
+    const inMore = !!sheet.querySelector('a[aria-current="page"]');
     if (inMore) more.setAttribute("aria-current", "page"); else more.removeAttribute("aria-current");
-  });
+  };
+  /* route() already ran before this script loaded, so sync once now and on later tab events */
+  document.addEventListener("tab", syncMore);
+  syncMore();
   window.matchMedia("(min-width: 768px)").addEventListener("change", (m) => { if (m.matches && sheet.open) sheet.close(); });
 })();
