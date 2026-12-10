@@ -652,14 +652,21 @@
 
   <!-- ================= STAGE & BRANDING ================= -->
   <section id="view-stage" class="view" hidden>
-    <div class="hero">
-      <h1>Stage, lighting &amp; watermark</h1>
-      <p>Choose your comedy club backdrop, lighting rig, crowd placement, and Instagram watermark. Changes apply automatically when rendering.</p>
-    </div>
+    <header class="page-head">
+      <div class="page-head-text"><h1>Stage, lighting &amp; watermark</h1>
+        <p class="page-help">Choose the backdrop, lights, crowd and Instagram watermark. The preview updates as you choose, and your choices apply to every video you render.</p></div>
+    </header>
+    <nav class="page-steps" aria-label="Groups on this page">
+      <ol class="stepper">
+        <li><a class="step" href="#s-stage-bg" data-step="1"><span class="step-dot" aria-hidden="true">1</span><span class="step-label">Background and lighting</span></a></li>
+        <li><a class="step" href="#s-stage-aud" data-step="2"><span class="step-dot" aria-hidden="true">2</span><span class="step-label">Audience</span></a></li>
+        <li><a class="step" href="#s-stage-wm" data-step="3"><span class="step-dot" aria-hidden="true">3</span><span class="step-label">Instagram watermark</span></a></li>
+      </ol>
+    </nav>
 
     <div class="layout">
       <div class="steps">
-        <section class="card" aria-labelledby="h-bg">
+        <section class="card" id="s-stage-bg" aria-labelledby="h-bg">
           <div class="card-head"><span class="num">1</span><h2 id="h-bg">Background &amp; lighting</h2></div>
           <fieldset class="field">
             <legend>Background style</legend>
@@ -681,7 +688,7 @@
           </fieldset>
         </section>
 
-        <section class="card" aria-labelledby="h-aud">
+        <section class="card" id="s-stage-aud" aria-labelledby="h-aud">
           <div class="card-head"><span class="num">2</span><h2 id="h-aud">Audience</h2></div>
           <fieldset class="field">
             <legend>Audience type</legend>
@@ -701,7 +708,7 @@
           </fieldset>
         </section>
 
-        <section class="card" aria-labelledby="h-wm">
+        <section class="card" id="s-stage-wm" aria-labelledby="h-wm">
           <div class="card-head"><span class="num">3</span><h2 id="h-wm">Instagram watermark</h2></div>
           <label class="check"><input type="checkbox" id="wmOn" checked><span>Show Instagram watermark on videos</span></label>
           <div id="wmFields">
@@ -726,7 +733,7 @@
       </div>
 
       <aside class="stage" aria-label="Stage preview">
-        <div class="stage-head"><h2>Preview</h2></div>
+        <div class="stage-head"><h2>Live preview</h2></div>
         <div class="phone" id="stagePreviewPhone">
           <div class="stage-beams" id="stagePreviewBeams"></div>
           <span class="neon" id="stagePreviewNeon">ROAST NIGHT</span>
@@ -735,6 +742,7 @@
           <span class="wm-badge" id="stagePreviewWm"></span>
           <p class="bubble" id="stagePreviewCap">Mic Down stage preview</p>
         </div>
+        <p class="hint">Updates as you choose.</p>
         <a class="btn primary block" href="#create">Use this stage on Create</a>
       </aside>
     </div>
@@ -745,10 +753,10 @@
     <p class="msg" id="mkMsg" role="alert" hidden></p>
 
     <div id="mkHome">
-      <div class="hero lib-head">
-        <div><h1>Characters</h1><p>Make a new comedian, or add expressions to one you have.</p></div>
-        <button type="button" class="btn primary" id="mkNew">Make a character</button>
-      </div>
+      <header class="page-head">
+        <div class="page-head-text"><h1>Characters</h1><p class="page-help">Make a new comedian, or add expressions to one you have.</p></div>
+        <div class="page-head-actions"><button type="button" class="btn primary" id="mkNew">Make a character</button></div>
+      </header>
       <ul class="mk-cards" id="mkChars"></ul>
       <div id="mkDraftsBox" hidden>
         <h2 class="mk-sub">Unfinished</h2>
@@ -757,16 +765,18 @@
     </div>
 
     <div id="mkEditor" hidden>
-      <div class="hero lib-head">
-        <div><h1 id="mkTitle">New character</h1><p>Your work is saved as you go.</p></div>
-        <button type="button" class="btn" id="mkBack">All characters</button>
-      </div>
-      <nav class="mk-steps" aria-label="Steps">
-        <button type="button" data-step="1">1. Describe</button>
-        <button type="button" data-step="2">2. Prompts</button>
-        <button type="button" data-step="3">3. Images</button>
-        <button type="button" data-step="4">4. Face</button>
-        <button type="button" data-step="5">5. Test and save</button>
+      <header class="page-head">
+        <div class="page-head-text"><h1 id="mkTitle">New character</h1><p class="page-help">Your work is saved as you go.</p></div>
+        <div class="page-head-actions"><button type="button" class="btn" id="mkBack">All characters</button></div>
+      </header>
+      <nav class="mk-steps page-steps" aria-label="Steps">
+        <ol class="stepper">
+          <li><button type="button" class="step" data-step="1"><span class="step-dot" aria-hidden="true">1</span><span class="step-label">Describe</span></button></li>
+          <li><button type="button" class="step" data-step="2"><span class="step-dot" aria-hidden="true">2</span><span class="step-label">Prompts</span></button></li>
+          <li><button type="button" class="step" data-step="3"><span class="step-dot" aria-hidden="true">3</span><span class="step-label">Images</span></button></li>
+          <li><button type="button" class="step" data-step="4"><span class="step-dot" aria-hidden="true">4</span><span class="step-label">Face</span></button></li>
+          <li><button type="button" class="step" data-step="5"><span class="step-dot" aria-hidden="true">5</span><span class="step-label">Test and save</span></button></li>
+        </ol>
       </nav>
 
       <section class="card mk-panel" data-panel="1">
@@ -808,9 +818,9 @@
           </div>
           <div class="mk-side">
             <ul class="mk-legend">
-              <li><i style="background:#ffb84d"></i>Mouth: left end, middle, right end</li>
-              <li><i style="background:#3dd7ff"></i>Eyes: centre dot moves, edge dot resizes</li>
-              <li id="mkHeadLegend"><i style="background:#3ddc97"></i>Head box: around the whole head and chin</li>
+              <li><i class="lg-mouth"></i>Mouth: left end, middle, right end</li>
+              <li><i class="lg-eyes"></i>Eyes: centre dot moves, edge dot resizes</li>
+              <li id="mkHeadLegend"><i class="lg-head"></i>Head box: around the whole head and chin</li>
             </ul>
             <label class="check"><input type="checkbox" id="mkBlink"><span>This face blinks</span></label>
             <label class="field"><span>Mouth opening <output id="mkOpenOut"></output></span><input type="range" id="mkOpen" min="8" max="60" step="1"></label>
@@ -837,18 +847,18 @@
 
   <!-- ================= LIBRARY ================= -->
   <section id="view-library" class="view" hidden>
-    <div class="hero lib-head">
-      <div>
+    <header class="page-head">
+      <div class="page-head-text">
         <h1>Your videos</h1>
-        <p id="libSub">Everything you have rendered, newest first.</p>
+        <p class="page-help" id="libSub">Everything you have rendered, newest first.</p>
       </div>
       <div class="chips" role="group" aria-label="Filter videos">
         <button type="button" data-filter="all" aria-pressed="true">All</button>
         <button type="button" data-filter="full" aria-pressed="false">Full</button>
         <button type="button" data-filter="preview" aria-pressed="false">Previews</button>
       </div>
-    </div>
-    <p class="msg" id="libMsg" role="alert" hidden></p>
+    </header>
+    <p class="msg msg-lib" id="libMsg" role="alert" hidden></p>
     <ul class="library" id="library"></ul>
     <div class="empty" id="libEmpty" hidden>
       <svg class="ic big" aria-hidden="true"><use href="#i-film"/></svg>
@@ -863,7 +873,7 @@
 <dialog id="viewer" aria-labelledby="viewerTitle">
   <div class="viewer-head">
     <h2 id="viewerTitle"></h2>
-    <button type="button" class="icon-btn" id="viewerClose" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+    <button type="button" class="icon-btn" id="viewerClose" aria-label="Close video"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
   <video id="viewerVideo" controls playsinline></video>
   <a class="btn good block" id="viewerDownload"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download</a>
@@ -872,7 +882,7 @@
 <dialog id="voxcpmDlg" aria-labelledby="voxcpmTitle">
   <div class="viewer-head">
     <h2 id="voxcpmTitle">Local VoxCPM Engine &amp; Cloned Voices</h2>
-    <button type="button" class="icon-btn" id="voxcpmClose" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+    <button type="button" class="icon-btn" id="voxcpmClose" aria-label="Close voices dialog"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
   </div>
   <p class="hint">VoxCPM supports Hindi + English + zero-shot voice cloning across Create, Conversation, Movie &amp; Cinema V2. Start <code>run_voxcpm_server.bat</code> locally or point to any GPU/LAN VoxCPM server.</p>
   <p class="msg" id="voxStatusMsg" role="status"></p>
@@ -882,12 +892,11 @@
     <label class="field"><span>Model ID</span>
       <input type="text" id="voxModel" value="openbmb/VoxCPM2" placeholder="openbmb/VoxCPM2"></label>
   </div>
-  <div class="cap-bar" style="margin-bottom:14px">
+  <div class="cap-bar vox-bar">
     <button type="button" class="btn small primary" id="voxBtnSaveCfg">Save &amp; Test Server</button>
     <small class="hint">Tip: Run <code>run_voxcpm_server.bat</code> on Windows (needs Python 3.10–3.12).</small>
   </div>
-  <hr style="border:0;border-top:1px solid var(--border);margin:12px 0">
-  <h3 class="cin-sub-h">Clone a Custom Voice (Available on All Screens)</h3>
+  <h3 class="cin-sub-h vox-sub">Clone a Custom Voice (Available on All Screens)</h3>
   <div class="grid2">
     <label class="field"><span>Clone Voice Name</span>
       <input type="text" id="voxCloneName" placeholder="e.g. My Voice or Deepak"></label>

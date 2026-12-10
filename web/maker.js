@@ -89,7 +89,7 @@
     if (step >= 4 && !has("deadpan")) { show("Upload the base (deadpan) image first (step 3)."); step = 3; } else show("");
     mk.step = step;
     document.querySelectorAll("[data-panel]").forEach((p) => { p.hidden = Number(p.dataset.panel) !== step; });
-    document.querySelectorAll("[data-step]").forEach((b) => {
+    document.querySelectorAll("#mkEditor [data-step]").forEach((b) => {
       if (Number(b.dataset.step) === step) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
     });
     $("mkPrev").hidden = step === 1;
