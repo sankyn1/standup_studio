@@ -170,6 +170,10 @@
             <input type="range" id="maxChars" min="24" max="70" step="2" value="46"></label>
 
           <button type="button" class="btn primary block" id="btnAnalyze">Create captions</button>
+          <div class="progress" id="audioProgress" style="margin-top:10px" hidden>
+            <div class="bar" role="progressbar" aria-label="Audio generation progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="audioBarFill"></i></div>
+            <p role="status"><span id="audioProgressMsg">Preparing audio...</span><b id="audioProgressPct">0%</b></p>
+          </div>
           <p class="msg" id="analyzeMsg" role="alert" hidden></p>
           <p class="hint" id="staleHint" role="status" hidden>The script or voice changed. Make the voice again to hear the change.</p>
 
@@ -333,6 +337,10 @@
             <h2 id="h-conv3">Conversation audio &amp; reactions</h2>
           </div>
           <button type="button" class="btn primary" id="convBtnSpeak">Make conversation audio &amp; captions</button>
+          <div class="progress" id="convAudioProgress" style="margin-top:10px" hidden>
+            <div class="bar" role="progressbar" aria-label="Conversation audio generation progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="convAudioBarFill"></i></div>
+            <p role="status"><span id="convAudioProgressMsg">Preparing cast voices...</span><b id="convAudioProgressPct">0%</b></p>
+          </div>
           <p class="msg" id="convSpeakMsg" role="alert" hidden></p>
           <audio id="convPlayer" controls hidden></audio>
           <p class="msg msg-info" id="convStaleHint" hidden>Your script or cast changed — click "Make conversation audio &amp; captions" to update.</p>

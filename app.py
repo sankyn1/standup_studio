@@ -186,6 +186,52 @@ def _captions_reply(ch, audio_id, chunks, timing, notes, dur):
             "expressions": ch.names()}
 
 
+def _job_view(job: dict) -> dict:
+    """Return a JSON-safe snapshot of a job with live elapsed_seconds and smoothed eta_seconds."""
+    now = time.time()
+    status = job.get("status", "queued")
+    started = job.get("started") or job.get("created") or now
+    elapsed = max(0.0, now - started) if status in ("running", "done") else 0.0
+    p = max(0.0, min(1.0, float(job.get("progress") or 0.0)))
+    eta_sec = None
+
+    if status == "done":
+        eta_sec = 0
+        if job.get("seconds") is not None:
+            elapsed = float(job["seconds"])
+    elif status == "running" and p >= 0.01 and elapsed >= 0.35 and p < 0.999:
+        prev_p = job.get("_eta_p")
+        prev_t = job.get("_eta_t")
+        rate = job.get("_eta_rate")
+        if prev_p is None or p < prev_p:
+            job["_eta_p"] = p
+            job["_eta_t"] = now
+            job["_eta_rate"] = p / elapsed
+        else:
+            dp = p - prev_p
+            dt = now - (prev_t or now)
+            overall = p / elapsed
+            if dp >= 0.004 and dt >= 0.2:
+                blended = 0.65 * overall + 0.35 * (dp / dt)
+                rate = blended if rate is None else (0.5 * rate + 0.5 * blended)
+                job["_eta_rate"] = rate
+                job["_eta_p"] = p
+                job["_eta_t"] = now
+            elif rate is None:
+                rate = overall
+                job["_eta_rate"] = rate
+        use_rate = job.get("_eta_rate") or (p / elapsed)
+        if use_rate > 1e-6:
+            since_tick = max(0.0, now - (job.get("_eta_t") or now))
+            rem = max(0.0, ((1.0 - p) / use_rate) - since_tick * 0.85)
+            eta_sec = max(1, int(round(rem)))
+
+    out = {k: v for k, v in job.items() if not k.startswith("_")}
+    out["elapsed_seconds"] = round(elapsed, 1)
+    out["eta_seconds"] = eta_sec
+    return out
+
+
 @app.post("/api/speak")
 def do_speak(script: str = Form(""), character: str = Form(...), voice: str = Form(...),
              speed: str = Form("normal"), max_chars: int = Form(46)):
@@ -201,6 +247,50 @@ def do_speak(script: str = Form(""), character: str = Form(...), voice: str = Fo
             os.remove(path)
         raise HTTPException(400, str(e))
     return _captions_reply(ch, audio_id, chunks, timing, notes, dur)
+
+
+def _run_speak_job(job, script, character, voice, speed, max_chars):
+    started = time.time()
+    job.update(status="running", message="Waiting to synthesize audio", started=started)
+    ch = _character(character)
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    audio_id = uuid.uuid4().hex + ".wav"
+    path = os.path.join(UPLOAD_DIR, audio_id)
+    try:
+        with SPEAK_LOCK:
+            started = time.time()
+            job.update(started=started, progress=0.01, message="Loading voice...")
+            chunks, timing, notes, dur = speak(
+                script, character, voice, speed, path, max_chars,
+                progress=lambda f, m="": job.update(progress=float(f), message=m),
+            )
+        job.update(
+            status="done", progress=1.0, message="Audio ready",
+            seconds=round(time.time() - started, 1),
+            result=_captions_reply(ch, audio_id, chunks, timing, notes, dur),
+        )
+    except Exception as e:
+        if os.path.exists(path):
+            os.remove(path)
+        job.update(status="error", message=str(e))
+
+
+@app.post("/api/speak/job")
+def do_speak_job(script: str = Form(""), character: str = Form(...), voice: str = Form(...),
+                 speed: str = Form("normal"), max_chars: int = Form(46)):
+    _character(character)
+    job_id = uuid.uuid4().hex
+    job = {
+        "id": job_id, "kind": "audio", "status": "queued", "progress": 0.0,
+        "message": "Queued audio synthesis", "title": "audio", "created": time.time(),
+    }
+    JOBS[job_id] = job
+    threading.Thread(
+        target=_run_speak_job,
+        args=(job, script, character, voice, speed, max(24, min(70, max_chars))),
+        daemon=True,
+    ).start()
+    return _job_view(job)
 
 
 class CastMember(BaseModel):
@@ -241,6 +331,60 @@ def do_dialogue_speak(req: DialogueSpeakRequest):
              "gesture": c.get("gesture")}
             for c, t in zip(chunks, timing)]
     return {"audio_id": audio_id, "rows": rows, "duration": round(dur, 2), "notes": notes}
+
+
+def _run_dialogue_speak_job(job, script, cast, max_chars):
+    started = time.time()
+    job.update(status="running", message="Waiting to synthesize cast", started=started)
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    audio_id = uuid.uuid4().hex + ".wav"
+    path = os.path.join(UPLOAD_DIR, audio_id)
+    try:
+        with SPEAK_LOCK:
+            started = time.time()
+            job.update(started=started, progress=0.01, message="Preparing cast voices...")
+            chunks, timing, notes, dur = speak_dialogue(
+                script, cast, path, max_chars,
+                progress=lambda f, m="": job.update(progress=float(f), message=m),
+            )
+        rows = [{"text": c["text"], "start": round(t[0], 2), "end": round(t[1], 2),
+                 "speaker": c["speaker"], "expr": c["expr"], "reactions": c.get("reactions", {}),
+                 "cam": c.get("cam"), "motion": c.get("motion"),
+                 "scene": c.get("scene"), "bgm": c.get("bgm"),
+                 "sfx": c.get("sfx"), "transition": c.get("transition"),
+                 "gesture": c.get("gesture")}
+                for c, t in zip(chunks, timing)]
+        job.update(
+            status="done", progress=1.0, message="Audio ready",
+            seconds=round(time.time() - started, 1),
+            result={"audio_id": audio_id, "rows": rows, "duration": round(dur, 2), "notes": notes},
+        )
+    except Exception as e:
+        if os.path.exists(path):
+            os.remove(path)
+        job.update(status="error", message=str(e))
+
+
+@app.post("/api/dialogue/speak/job")
+def do_dialogue_speak_job(req: DialogueSpeakRequest):
+    if len(req.cast) < 2 or len(req.cast) > 4:
+        raise HTTPException(400, "Pick between 2 and 4 characters.")
+    cast = []
+    for c in req.cast:
+        ch = _character(c.char)
+        cast.append({"char": c.char, "name": ch.name, "voice": c.voice, "speed": c.speed, "expressions": ch.names()})
+    job_id = uuid.uuid4().hex
+    job = {
+        "id": job_id, "kind": "audio", "status": "queued", "progress": 0.0,
+        "message": "Queued conversation audio", "title": "conversation audio", "created": time.time(),
+    }
+    JOBS[job_id] = job
+    threading.Thread(
+        target=_run_dialogue_speak_job,
+        args=(job, req.script, cast, max(24, min(70, req.max_chars))),
+        daemon=True,
+    ).start()
+    return _job_view(job)
 
 
 @app.get("/api/audio/{audio_id}")
@@ -362,8 +506,8 @@ def _rows_to_inputs(rows, character, offset, cast_ids=None):
 
 def _run_job(job, req, audio_path, chunks, timing, cast_spec=None):
     with RENDER_LOCK:
-        job.update(status="running", message="Starting")
         started = time.time()
+        job.update(status="running", message="Starting", started=started)
         out = os.path.join(OUT_DIR, job["file"])
         try:
             aspect = req.aspect if req.aspect in ("9:16", "16:9") else "9:16"
@@ -424,15 +568,15 @@ def do_render(req: RenderRequest):
 
 @app.get("/api/jobs/active")
 def active_job():
-    live = [j for j in JOBS.values() if j["status"] in ("queued", "running")]
-    return {"job": max(live, key=lambda j: j["created"]) if live else None}
+    live = [j for j in JOBS.values() if j["status"] in ("queued", "running") and j.get("kind", "render") == "render"]
+    return {"job": _job_view(max(live, key=lambda j: j["created"])) if live else None}
 
 
 @app.get("/api/jobs/{job_id}")
 def job_status(job_id: str):
     if job_id not in JOBS:
         raise HTTPException(404, "That render is not known. The app may have restarted.")
-    return JOBS[job_id]
+    return _job_view(JOBS[job_id])
 
 
 # ------------------------------------------------------------------ multi-scene movies
@@ -558,8 +702,8 @@ def save_movie_project(proj: MovieProjectModel):
 
 def _run_movie_job(job, proj_dict, draft, workers):
     with RENDER_LOCK:
-        job.update(status="running", message="Preparing movie scenes")
         started = time.time()
+        job.update(status="running", message="Preparing movie scenes", started=started)
         out = os.path.join(OUT_DIR, job["file"])
         try:
             with SPEAK_LOCK:

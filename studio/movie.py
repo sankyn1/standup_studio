@@ -148,8 +148,11 @@ def render_movie(project, out_path, *, draft=False, workers=None, progress=None,
                 if bgm and bgm != "none":
                     ch.setdefault("bgm", bgm)
 
+            def _mv_audio_prog(done, total_c, msg=""):
+                prog(base_f + (0.01 + 0.14 * (done / max(total_c, 1))) * span_f, f"{label}: {msg}")
+
             wav_path = os.path.join(tmp, f"scene_{idx:03d}.wav")
-            timing, _dur = tts.synthesize_dialogue(chunks, speakers_by_char, wav_path)
+            timing, _dur = tts.synthesize_dialogue(chunks, speakers_by_char, wav_path, progress=_mv_audio_prog)
 
             key = _scene_hash(
                 {

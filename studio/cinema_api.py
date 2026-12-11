@@ -242,8 +242,8 @@ def make_cinema_router(jobs, render_lock, speak_lock, default_workers_fn):
 
     def _run_cinema_job(job, proj_dict, draft, workers):
         with render_lock:
-            job.update(status="running", message="Preparing Cinema V2 scenes")
             started = time.time()
+            job.update(status="running", message="Preparing Cinema V2 scenes", started=started)
             out = os.path.join(OUT_DIR, job["file"])
             try:
                 with speak_lock:

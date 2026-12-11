@@ -24,11 +24,16 @@ def _captions(script_text, char_name, max_chars, breaks=False):
     return chunks
 
 
-def speak(script_text, char_name, voice_id, speed, out_path, max_chars=46):
+def speak(script_text, char_name, voice_id, speed, out_path, max_chars=46, progress=None):
     """Make the audio from the script. Returns (chunks, timing, notes, duration)."""
+    if progress:
+        progress(0.02, "Preparing voice model...")
     chunks = _captions(script_text, char_name, max_chars, breaks=True)
     rate, say = tts.speaker(voice_id, speed)
-    timing, dur = tts.synthesize(chunks, rate, say, out_path)
+    def _on_chunk(done, total, msg):
+        if progress:
+            progress(0.05 + 0.90 * (done / max(total, 1)), msg)
+    timing, dur = tts.synthesize(chunks, rate, say, out_path, progress=_on_chunk)
     notes = []
     if tts.voice_lang(voice_id).startswith("hi") and _hindi_share(script_text) < 0.5:
         notes.append("These voices are Hindi: words typed in Roman letters are read as if they were English. "
@@ -36,11 +41,16 @@ def speak(script_text, char_name, voice_id, speed, out_path, max_chars=46):
     return chunks, timing, notes, dur
 
 
-def speak_dialogue(script_text, cast, out_path, max_chars=46):
+def speak_dialogue(script_text, cast, out_path, max_chars=46, progress=None):
     """Synthesize a multi-character conversation. Returns (chunks, timing, notes, duration)."""
+    if progress:
+        progress(0.02, "Preparing cast voices...")
     chunks = DL.parse_dialogue(script_text, cast, load_tag_map(), max_chars=max_chars, breaks=True)
     speakers = {c["char"]: tts.speaker(c["voice"], c.get("speed", "normal")) for c in cast}
-    timing, dur = tts.synthesize_dialogue(chunks, speakers, out_path)
+    def _on_chunk(done, total, msg):
+        if progress:
+            progress(0.05 + 0.90 * (done / max(total, 1)), msg)
+    timing, dur = tts.synthesize_dialogue(chunks, speakers, out_path, progress=_on_chunk)
     notes = []
     hindi_chars = {c["char"] for c in cast if tts.voice_lang(c["voice"]).startswith("hi")}
     if hindi_chars:

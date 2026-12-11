@@ -178,7 +178,7 @@ def _read_wav_mono(path, target_rate=_RATE):
     return tts.resample_int16(pcm, sr, target_rate)
 
 
-def synthesize_cinema_scene_audio(pid, scene_idx, chunks, speakers_by_char, cast_cfg, voice_overrides, out_path):
+def synthesize_cinema_scene_audio(pid, scene_idx, chunks, speakers_by_char, cast_cfg, voice_overrides, out_path, progress=None):
     """Build single WAV mixing Auto Kokoro/Piper TTS lines + user's own recorded lines with exact chunk alignment."""
     voice_mode_by_char = {c["char"]: c.get("voice_mode", "auto") for c in cast_cfg}
     overrides = voice_overrides or {}
@@ -199,6 +199,8 @@ def synthesize_cinema_scene_audio(pid, scene_idx, chunks, speakers_by_char, cast
     total = len(pieces[0])
     timing = []
     used_sources = []
+    total_chunks = max(len(chunks), 1)
+    done_chunks = 0
 
     for g_idx, (t_id, t_chunks) in enumerate(turn_groups):
         spk = t_chunks[0]["speaker"]
@@ -207,6 +209,8 @@ def synthesize_cinema_scene_audio(pid, scene_idx, chunks, speakers_by_char, cast
         rec_file = recording_path(pid, scene_idx, t_id) if pid else ""
 
         if want_rec and rec_file and os.path.isfile(rec_file):
+            if progress:
+                progress(done_chunks, total_chunks, f"Aligning recording {done_chunks + 1}/{len(chunks)}")
             rec_pcm = _read_wav_mono(rec_file, _RATE)
             t_start = (total / _RATE) if g_idx > 0 else 0.0
             rec_dur = len(rec_pcm) / float(_RATE)
@@ -224,10 +228,15 @@ def synthesize_cinema_scene_audio(pid, scene_idx, chunks, speakers_by_char, cast
             pieces += [rec_pcm, gap]
             total += len(rec_pcm) + len(gap)
             used_sources.append(("recorded", round(os.path.getmtime(rec_file), 2)))
+            done_chunks += len(t_chunks)
+            if progress:
+                progress(done_chunks, total_chunks, f"Aligned recording ({done_chunks}/{len(chunks)})")
         else:
             # Synthesize each chunk cleanly via AI TTS
             rate, speak_fn = speakers_by_char[spk]
             for ci, chunk in enumerate(t_chunks):
+                if progress:
+                    progress(done_chunks, total_chunks, f"Generating audio {done_chunks + 1}/{len(chunks)} ({spk})")
                 t_start = (total / _RATE) if (g_idx > 0 or ci > 0) else 0.0
                 spoken = tts._spoken(chunk["text"])
                 said = tts.resample_int16(tts._trim(speak_fn(spoken), rate), rate, _RATE) if spoken else sil(0)
@@ -238,6 +247,9 @@ def synthesize_cinema_scene_audio(pid, scene_idx, chunks, speakers_by_char, cast
                 pieces += [said, gap]
                 total += len(said) + len(gap)
                 timing.append([t_start, total / _RATE])
+                done_chunks += 1
+                if progress:
+                    progress(done_chunks, total_chunks, f"Generated audio {done_chunks}/{len(chunks)} ({spk})")
             used_sources.append(("auto", 0.0))
 
     duration = total / float(_RATE)
@@ -326,9 +338,13 @@ def render_cinema_movie(project, out_path, *, draft=False, workers=None, progres
             bg_speed = float(sc.get("bg_speed", 1.0))
             bgm = sc.get("bgm") or "none"
 
+            def _cin_audio_prog(done, total_c, msg=""):
+                prog(base_f + (0.01 + 0.14 * (done / max(total_c, 1))) * span_f, f"{label}: {msg}")
+
             wav_path = os.path.join(tmp, f"cscene_{idx:03d}.wav")
             timing, _dur, used_src = synthesize_cinema_scene_audio(
-                pid, idx, chunks, speakers_by_char, cast_cfg, sc.get("voice_overrides") or {}, wav_path
+                pid, idx, chunks, speakers_by_char, cast_cfg, sc.get("voice_overrides") or {}, wav_path,
+                progress=_cin_audio_prog,
             )
 
             key = _scene_hash(

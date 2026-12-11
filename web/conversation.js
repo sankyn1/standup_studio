@@ -530,8 +530,17 @@
     const btn = $("convBtnSpeak");
     btn.disabled = true;
     btn.classList.add("busy");
+    const setConvAudioProgress = (job) => {
+      const pct = Math.round((job.progress || 0) * 100);
+      $("convAudioBarFill").style.transform = `scaleX(${job.progress || 0})`;
+      $("convAudioProgressPct").textContent = formatJobPct(job);
+      $("convAudioBarFill").parentElement.setAttribute("aria-valuenow", pct);
+      $("convAudioProgressMsg").textContent = job.message || "Generating cast voices...";
+    };
+    $("convAudioProgress").hidden = false;
+    setConvAudioProgress({ progress: 0, status: "queued", message: "Starting conversation audio..." });
     try {
-      const data = await api("/api/dialogue/speak", {
+      const startJob = await api("/api/dialogue/speak/job", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -540,6 +549,8 @@
           max_chars: Number($("convMaxChars").value),
         }),
       });
+      const doneJob = await pollJob(startJob, setConvAudioProgress, 350);
+      const data = doneJob.result;
       conv.audioId = data.audio_id;
       conv.rows = data.rows || [];
       conv.activeRow = 0;
@@ -557,6 +568,7 @@
       else say("convSpeakMsg", `Ready (${data.duration}s audio).`, true);
       updateConvButtons();
     } catch (e) {
+      $("convAudioProgress").hidden = true;
       say("convSpeakMsg", e.message);
     } finally {
       btn.disabled = false;
@@ -567,7 +579,7 @@
   function setConvProgress(job) {
     const pct = Math.round((job.progress || 0) * 100);
     $("convBarFill").style.transform = `scaleX(${job.progress || 0})`;
-    $("convProgressPct").textContent = pct + "%";
+    $("convProgressPct").textContent = formatJobPct(job);
     $("convBarFill").parentElement.setAttribute("aria-valuenow", pct);
     $("convProgressMsg").textContent = job.message || "Working";
   }

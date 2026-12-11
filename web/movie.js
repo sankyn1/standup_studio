@@ -430,7 +430,7 @@
   function setMvProgress(job) {
     const pct = Math.round((job.progress || 0) * 100);
     $("mvBarFill").style.transform = `scaleX(${job.progress || 0})`;
-    $("mvProgressPct").textContent = pct + "%";
+    $("mvProgressPct").textContent = formatJobPct(job);
     $("mvBarFill").parentElement.setAttribute("aria-valuenow", pct);
     $("mvProgressMsg").textContent = job.message || "Working";
   }

@@ -31,6 +31,48 @@ async function api(url, options) {
   }
   return data;
 }
+function formatDuration(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  if (m < 60) return `${m}m ${String(rem).padStart(2, "0")}s`;
+  const h = Math.floor(m / 60);
+  return `${h}h ${m % 60}m`;
+}
+function formatJobPct(job) {
+  const pct = Math.round((job?.progress || 0) * 100);
+  if (!job) return `${pct}%`;
+  if (job.status === "done") {
+    const took = job.seconds ?? job.elapsed_seconds;
+    return took != null ? `${pct}% · Done in ${formatDuration(took)}` : `${pct}%`;
+  }
+  if (job.status === "running") {
+    if (job.eta_seconds != null && job.eta_seconds > 0) {
+      return `${pct}% · ~${formatDuration(job.eta_seconds)} left`;
+    }
+    if ((job.elapsed_seconds || 0) >= 1) {
+      return `${pct}% · ${formatDuration(job.elapsed_seconds)} elapsed`;
+    }
+  }
+  return `${pct}%`;
+}
+async function pollJob(job, onUpdate, intervalMs = 450) {
+  onUpdate(job);
+  let failures = 0;
+  while (job.status === "queued" || job.status === "running") {
+    await new Promise((r) => setTimeout(r, intervalMs));
+    try {
+      job = await api("/api/jobs/" + encodeURIComponent(job.id));
+      failures = 0;
+      onUpdate(job);
+    } catch (e) {
+      if (e.status === 404 || ++failures >= 6) throw e;
+    }
+  }
+  if (job.status === "error") throw new Error(job.message || "Job failed");
+  return job;
+}
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
@@ -260,8 +302,28 @@ async function createCaptions() {
   btn.disabled = true;
   btn.classList.add("busy");
   btn.textContent = voice ? "Reading your script..." : "Listening to the audio...";
+  const setAudioProgress = (job) => {
+    const pct = Math.round((job.progress || 0) * 100);
+    $("audioBarFill").style.transform = `scaleX(${job.progress || 0})`;
+    $("audioProgressPct").textContent = formatJobPct(job);
+    $("audioBarFill").parentElement.setAttribute("aria-valuenow", pct);
+    $("audioProgressMsg").textContent = job.message || "Generating audio...";
+  };
+  if (voice) {
+    $("audioProgress").hidden = false;
+    setAudioProgress({ progress: 0, status: "queued", message: "Starting audio model..." });
+  } else {
+    $("audioProgress").hidden = true;
+  }
   try {
-    const data = await api(voice ? "/api/speak" : "/api/analyze", { method: "POST", body: form });
+    let data;
+    if (voice) {
+      const startJob = await api("/api/speak/job", { method: "POST", body: form });
+      const doneJob = await pollJob(startJob, setAudioProgress, 350);
+      data = doneJob.result;
+    } else {
+      data = await api("/api/analyze", { method: "POST", body: form });
+    }
     if (voice !== (source() === "voice") || (!voice && file !== state.file)) return;   // changed while we waited
     state.audioId = data.audio_id;
     state.rows = data.rows;
@@ -282,6 +344,7 @@ async function createCaptions() {
     if (data.notes.length) say("analyzeMsg", data.notes.join(" "), "info");
     if (data.rows.length) showStage(data.rows[0].expr, data.rows[0].text);
   } catch (e) {
+    if (voice) $("audioProgress").hidden = true;
     say("analyzeMsg", e.message);
   } finally {
     btn.disabled = false;
@@ -400,9 +463,9 @@ async function startRender(preview) {
 }
 
 function setProgress(job) {
-  const pct = Math.round(job.progress * 100);
-  $("barFill").style.transform = `scaleX(${job.progress})`;
-  $("progressPct").textContent = pct + "%";
+  const pct = Math.round((job.progress || 0) * 100);
+  $("barFill").style.transform = `scaleX(${job.progress || 0})`;
+  $("progressPct").textContent = formatJobPct(job);
   $("barFill").parentElement.setAttribute("aria-valuenow", pct);
   $("progressMsg").textContent = job.message || "Working";
 }
@@ -728,6 +791,7 @@ async function init() {
     const { job } = await api("/api/jobs/active");
     if (job) follow(job);
   } catch (e) {
+    if (voice) $("audioProgress").hidden = true;
     say("analyzeMsg", e.message);
   }
 }

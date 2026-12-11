@@ -219,14 +219,20 @@ def _gap_after(chunk):
     return max(by_text, GAPS.get(chunk.get("gap"), 0))
 
 
-def synthesize(chunks, rate, speak, out_path):
-    """Write one wav for all the captions. Returns (timing, duration); timing is exact by construction."""
+def synthesize(chunks, rate, speak, out_path, progress=None):
+    """Write one wav for all the captions. Returns (timing, duration); timing is exact by construction.
+
+    If `progress(done, total, msg)` is supplied, it is called as each caption chunk is spoken.
+    """
     def silence(seconds):
         return np.zeros(int(round(seconds * rate)), dtype=np.int16)
 
     pieces, starts = [silence(LEAD_IN)], []
     total, speech_end = len(pieces[0]), 0
+    n_chunks = max(len(chunks), 1)
     for i, chunk in enumerate(chunks):
+        if progress:
+            progress(i, n_chunks, f"Generating audio line {i + 1} of {len(chunks)}")
         starts.append(total / rate if i else 0.0)
         text = _spoken(chunk["text"])
         said = _trim(speak(text), rate) if text else silence(0)
@@ -236,6 +242,8 @@ def synthesize(chunks, rate, speak, out_path):
         pieces += [said, gap]
         speech_end = total + len(said)
         total = speech_end + len(gap)
+        if progress:
+            progress(i + 1, n_chunks, f"Generated audio line {i + 1} of {len(chunks)}")
     duration = total / rate
     with wave.open(out_path, "wb") as w:
         w.setnchannels(1)
@@ -257,14 +265,22 @@ def resample_int16(samples, src_rate, dst_rate):
     return np.clip(out, -32767, 32767).astype(np.int16)
 
 
-def synthesize_dialogue(chunks, speakers_by_char, out_path, target_rate=_KOKORO_SR):
-    """Synthesize multi-speaker chunks into one WAV at `target_rate`. Returns (timing, duration)."""
+def synthesize_dialogue(chunks, speakers_by_char, out_path, target_rate=_KOKORO_SR, progress=None):
+    """Synthesize multi-speaker chunks into one WAV at `target_rate`. Returns (timing, duration).
+
+    If `progress(done, total, msg)` is supplied, it is called as each turn chunk is spoken.
+    """
     def silence(seconds):
         return np.zeros(int(round(seconds * target_rate)), dtype=np.int16)
 
     pieces, starts = [silence(LEAD_IN)], []
     total = len(pieces[0])
+    n_chunks = max(len(chunks), 1)
     for i, chunk in enumerate(chunks):
+        speaker_name = chunk.get("speaker") or chunk.get("character") or ""
+        if progress:
+            label = f" ({speaker_name})" if speaker_name else ""
+            progress(i, n_chunks, f"Generating line {i + 1} of {len(chunks)}{label}")
         starts.append(total / target_rate if i else 0.0)
         rate, speak_fn = speakers_by_char[chunk["speaker"]]
         text = _spoken(chunk["text"])
@@ -274,6 +290,9 @@ def synthesize_dialogue(chunks, speakers_by_char, out_path, target_rate=_KOKORO_
         gap = silence(_gap_after(chunk))
         pieces += [said, gap]
         total += len(said) + len(gap)
+        if progress:
+            label = f" ({speaker_name})" if speaker_name else ""
+            progress(i + 1, n_chunks, f"Generated line {i + 1} of {len(chunks)}{label}")
     duration = total / target_rate
     with wave.open(out_path, "wb") as w:
         w.setnchannels(1)

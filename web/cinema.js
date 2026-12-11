@@ -744,11 +744,16 @@
       say("cinRenderMsg", "Add dialogue lines in at least one scene.");
       return;
     }
+    const setCinProgress = (st) => {
+      const p = Math.max(0.02, st.progress || 0);
+      const pct = Math.round((st.progress || 0) * 100);
+      $("cinBarFill").style.transform = `scaleX(${st.status === "done" ? 1 : p})`;
+      $("cinBarFill").parentElement.setAttribute("aria-valuenow", pct);
+      $("cinProgressPct").textContent = formatJobPct(st);
+      $("cinProgressMsg").textContent = st.message || st.status || (draft ? "Starting 720p Draft" : "Starting 1080p Cinema Master");
+    };
     $("cinProgress").hidden = false;
-    $("cinBarFill").style.width = "2%";
-    $("cinBarFill").parentElement.setAttribute("aria-valuenow", 2);
-    $("cinProgressPct").textContent = "2%";
-    $("cinProgressMsg").textContent = draft ? "Starting 720p Draft" : "Starting 1080p Cinema Master";
+    setCinProgress({ progress: 0.02, status: "queued", message: draft ? "Starting 720p Draft" : "Starting 1080p Cinema Master" });
     $("cinBtnDraft").disabled = true;
     $("cinBtnFull").disabled = true;
     say("cinRenderMsg", "");
@@ -760,39 +765,18 @@
         body: JSON.stringify(payload),
       });
       cin.job = job;
-      await new Promise((resolve, reject) => {
-        const timer = setInterval(async () => {
-          try {
-            const st = await api(`/api/jobs/${encodeURIComponent(job.id)}`);
-            const pct = Math.round((st.progress || 0) * 100);
-            $("cinBarFill").style.width = pct + "%";
-            $("cinProgressPct").textContent = pct + "%";
-            $("cinBarFill").parentElement.setAttribute("aria-valuenow", pct);
-            $("cinProgressMsg").textContent = st.message || st.status;
-            if (st.status === "done") {
-              clearInterval(timer);
-              const url = `/videos/${encodeURIComponent(st.file)}?v=${Date.now()}`;
-              const vid = $("cinVideo");
-              vid.src = url;
-              vid.hidden = false;
-              $("cinPlaceholder").hidden = true;
-              const dl = $("cinBtnDownload");
-              dl.href = `/videos/${encodeURIComponent(st.file)}?download=1`;
-              dl.download = st.file;
-              dl.hidden = false;
-              refreshProjectList();
-              if (typeof loadVideos === "function") loadVideos();
-              resolve();
-            } else if (st.status === "error") {
-              clearInterval(timer);
-              reject(new Error(st.message || "Cinema render failed"));
-            }
-          } catch (e) {
-            clearInterval(timer);
-            reject(e);
-          }
-        }, 1200);
-      });
+      const doneJob = await pollJob(job, setCinProgress, 650);
+      const url = `/videos/${encodeURIComponent(doneJob.file)}?v=${Date.now()}`;
+      const vid = $("cinVideo");
+      vid.src = url;
+      vid.hidden = false;
+      $("cinPlaceholder").hidden = true;
+      const dl = $("cinBtnDownload");
+      dl.href = `/videos/${encodeURIComponent(doneJob.file)}?download=1`;
+      dl.download = doneJob.file;
+      dl.hidden = false;
+      refreshProjectList();
+      if (typeof loadVideos === "function") loadVideos();
     } catch (err) {
       say("cinRenderMsg", err.message);
     } finally {
