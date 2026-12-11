@@ -95,12 +95,15 @@ def synthesize(req: SpeechRequest):
         elif req.prompt_wav_path and os.path.isfile(req.prompt_wav_path):
             ref_path = req.prompt_wav_path
 
+        has_pt = bool(ref_path and (req.prompt_text or "").strip())
         wav = model.generate(
             text=spoken,
-            prompt_wav_path=ref_path,
-            prompt_text=req.prompt_text if ref_path else None,
+            prompt_wav_path=ref_path if has_pt else None,
+            prompt_text=req.prompt_text.strip() if has_pt else None,
+            reference_wav_path=ref_path if ref_path else None,
             cfg_value=float(req.cfg_value or 2.0),
             inference_timesteps=int(req.inference_timesteps or 10),
+            normalize=True,
         )
         sr = getattr(getattr(model, "tts_model", None), "sample_rate", 44100)
         return Response(content=_wav_bytes(wav, sr), media_type="audio/wav")
@@ -114,7 +117,7 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--port", type=int, default=7865)
     parser.add_argument("--model", default=os.environ.get("STUDIO_VOXCPM_MODEL", "openbmb/VoxCPM2"))
     args = parser.parse_args()
     _MODEL_ID = args.model

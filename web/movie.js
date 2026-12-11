@@ -489,10 +489,11 @@
   async function copyMoviePrompt() {
     say("mvImportMsg", "");
     try {
-      const { prompt } = await api("/api/movie/prompt");
+      const eng = $("mvPromptEngine")?.value || "all";
+      const { prompt } = await api(`/api/movie/prompt?engine=${encodeURIComponent(eng)}`);
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(prompt);
-        say("mvImportMsg", "Copied AI Movie Prompt! Paste it into ChatGPT/Claude/Gemini with your topic, then paste the result back here.", true);
+        say("mvImportMsg", "Copied AI Movie Prompt for selected audio model! Paste it into ChatGPT/Claude/Gemini.", true);
       } else {
         $("mvImportText").value = prompt;
         $("mvImportText").select();

@@ -20,6 +20,7 @@ from studio.vector_char import list_movie_characters, load_movie_character
 from studio.vector_rig import pose_at, render_vector_actor
 from studio import tts
 from studio import voxcpm_bridge as VOXCPM
+from studio import ai_prompts as AP
 
 WEB_DIR = os.path.join(ROOT, "web")
 UPLOAD_DIR = os.path.join(OUT_DIR, ".uploads")
@@ -514,8 +515,23 @@ class MovieImportRequest(BaseModel):
     script: str = ""
 
 
+@app.get("/api/prompts")
+def get_screen_prompt(screen: str = "standup", engine: str = "en_kokoro", char_name: str = "Mic Bhai", cast: str = ""):
+    sc = (screen or "standup").lower().strip()
+    if sc == "cinema":
+        return {"prompt": AP.build_cinema_prompt(engine=engine)}
+    if sc == "movie":
+        return {"prompt": AP.build_movie_prompt(engine=engine)}
+    if sc == "conversation":
+        names = [x.strip() for x in cast.split(",") if x.strip()] if cast else None
+        return {"prompt": AP.build_conversation_prompt(engine=engine, cast_names=names)}
+    return {"prompt": AP.build_standup_prompt(engine=engine, char_name=char_name)}
+
+
 @app.get("/api/movie/prompt")
-def movie_ai_prompt():
+def movie_ai_prompt(engine: str = "all"):
+    if engine and engine != "all":
+        return {"prompt": AP.build_movie_prompt(engine=engine)}
     return {"prompt": AI_MOVIE_PROMPT}
 
 

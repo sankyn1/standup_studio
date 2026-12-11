@@ -595,8 +595,33 @@ async function init() {
     if (state.stopAt !== null && $("player").currentTime >= state.stopAt) { state.stopAt = null; $("player").pause(); }
   });
   $("btnExample").addEventListener("click", useExample);
+  $("createBtnPrompt")?.addEventListener("click", async () => {
+    try {
+      const eng = $("createPromptEngine")?.value || "en_kokoro";
+      const ch = current()?.name || "Mic Bhai";
+      const { prompt } = await api(`/api/prompts?screen=standup&engine=${encodeURIComponent(eng)}&char_name=${encodeURIComponent(ch)}`);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(prompt);
+        say("analyzeMsg", "Copied AI Standup Prompt! Paste into ChatGPT/Claude/Gemini with your topic.", true);
+      } else {
+        $("script").value = prompt;
+        say("analyzeMsg", "Prompt placed in Script box.", true);
+      }
+    } catch (e) {
+      say("analyzeMsg", e.message);
+    }
+  });
   document.querySelectorAll('input[name="source"]').forEach((r) => r.addEventListener("change", () => { applySource(); save(); }));
-  $("voice").addEventListener("change", showVoiceNote);
+  $("voice").addEventListener("change", () => {
+    showVoiceNote();
+    const v = state.voices.find((x) => x.id === $("voice").value);
+    const sel = $("createPromptEngine");
+    if (v && sel) {
+      if (v.engine === "voxcpm") sel.value = "voxcpm_multi";
+      else if (v.lang && v.lang.startsWith("hi")) sel.value = v.engine === "kokoro" ? "hi_kokoro" : "hi_piper";
+      else sel.value = "en_kokoro";
+    }
+  });
   VOICE_INPUTS.forEach((id) => $(id).addEventListener("input", () => {
     if (source() !== "voice") return;
     $("n1").classList.toggle("done", !!$("script").value.trim());
@@ -634,7 +659,7 @@ async function init() {
     }
     populateVoiceDropdown();
     if (config.voxcpm) {
-      $("voxUrl").value = config.voxcpm.url || "http://127.0.0.1:8080";
+      $("voxUrl").value = config.voxcpm.url || "http://127.0.0.1:7865";
       $("voxModel").value = config.voxcpm.model || "openbmb/VoxCPM2";
       $("voxDot")?.classList.toggle("online", !!config.voxcpm.ready);
       say("voxStatusMsg", config.voxcpm.ready ? `Connected to VoxCPM server at ${config.voxcpm.url}` : `Server offline at ${config.voxcpm.url} (CPU note: VoxCPM runs fastest on CUDA or LAN GPU).`, !!config.voxcpm.ready);
@@ -643,7 +668,7 @@ async function init() {
       $("voxcpmDlg")?.showModal();
       try {
         const st = await api("/api/voices/voxcpm");
-        $("voxUrl").value = st.url || "http://127.0.0.1:8080";
+        $("voxUrl").value = st.url || "http://127.0.0.1:7865";
         $("voxModel").value = st.model || "openbmb/VoxCPM2";
         $("voxDot")?.classList.toggle("online", !!st.ready);
         say("voxStatusMsg", st.ready ? `Connected to VoxCPM server at ${st.url}` : `Server offline at ${st.url}. Run run_voxcpm_server.bat first.`, !!st.ready);

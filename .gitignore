@@ -5,6 +5,7 @@
 
 # Python
 .venv/
+.venv_voxcpm/
 venv/
 __pycache__/
 *.py[cod]
@@ -15,6 +16,7 @@ __pycache__/
 # voices = Piper models (about 60 MB each), downloaded on first use
 output/
 drafts/
+cinema_projects/
 voices/
 *.mp4
 *.log

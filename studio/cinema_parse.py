@@ -44,103 +44,10 @@ _LOC_ALIAS = {
 }
 
 
-def get_ai_cinema_prompt():
-    """Return full AI Cinema Script Prompt dynamically listing EVERY built-in & custom background."""
-    bgs = list_cinema_backgrounds()
-    builtin_ids = [b["id"] for b in bgs if not b["custom"]]
-    custom_entries = [f"{b['id']} ({b['label']})" for b in bgs if b["custom"]]
-    custom_block = (
-        "\n  Custom AI / Uploaded Backgrounds installed right now:\n  - " + "\n  - ".join(custom_entries)
-        if custom_entries else "\n  Custom Backgrounds: (none saved yet — emit BG_PROMPT if you invent a new location!)"
-    )
-
-    return f"""Write a hilarious, visually rich 2 to 4 minute multi-scene 2D animated movie script for Standup Studio Cinema V2.
-
-VECTOR MOVIE CAST (mic-free full-body 2D animated cast — use exact names):
-- Vikram: Sharp, sarcastic older-brother lead in charcoal blazer.
-- Meera: Quick-witted, expressive woman in maroon jacket.
-- Kabir: Young, hyped-up buddy in navy bomber hoodie.
-- Chintu: Deadpan, literal cartoon buddy who asks funny innocent questions.
-
-AVAILABLE VOICES (match language accurately):
-- Pure English dialogue (Kokoro 82M):
-  Male: Kokoro Adam, Kokoro Michael, Kokoro Puck, Kokoro George
-  Female: Kokoro Heart, Kokoro Bella, Kokoro Emma
-- Pure Devanagari Hindi (हिंदी) dialogue (Kokoro 82M):
-  Male: Kokoro Om, Kokoro Rishi | Female: Kokoro Ananya, Kokoro Kavya
-- Multilingual Expressive / Cloned Voices (Local VoxCPM, Hindi & English):
-  VoxCPM Natural, VoxCPM Expressive, VoxCPM Deep Narrator
-- Speed: slow | normal | fast
-
-AVAILABLE BACKGROUNDS (always reuse from this exact list first!):
-- Built-in Locations: {", ".join(builtin_ids)}{custom_block}
-
-IF YOU NEED A NEW LOCATION NOT IN THE LIST:
-Pick the closest fallback ID for LOCATION, AND immediately add a line:
-BG_PROMPT: <detailed 2D flat-vector background description, 16:9 or 21:9 seamless panorama, empty scene with NO people or text>
-so I can generate and upload that exact background in one click!
-
-SCENE WORLD CONTROLS (add right under each === SCENE N: Title ===):
-- LOCATION: <any ID above>
-- MOTION: static | walk_scroll | jog_scroll | run_scroll | sprint_scroll | drive_right | drive_left | train_right | train_left
-- VEHICLE: none | car_sedan | car_suv | auto_rickshaw | bike | bus | train_cabin
-- WEATHER: clear | rain | night | sunset
-- BG_SPEED: 1.0 (use 0.5 slow, 1.5 fast, 2.0 frantic)
-- TRANSITION: crossfade | fade_black | whip_pan | cut
-- BGM: quirky | upbeat | tense | emotional | none
-- LAYOUT: stage | cutaway
-
-INLINE ANIMATION, CAMERA & SFX CUES (place inside any dialogue line):
-- Facial expressions: [deadpan], [smug], [sarcastic], [teasing], [laugh], [excited], [shock], [angry], [confused], [shrug], [sad], [thinking]
-- Body & Camera Angles: [angle: front], [angle: three_quarter_left], [angle: three_quarter_right], [angle: side_left], [angle: side_right], [angle: back]
-- Realistic Full-Body Actions (all limbs + hair animate!):
-  [action: walk], [action: jog], [action: run], [action: sprint], [action: sit], [action: sit_talk], [action: drive], [action: ride_train], [action: sleep], [action: lie_awake], [action: clap], [action: wave], [action: point], [action: shrug], [action: laugh_hard], [action: facepalm], [action: dance], [action: jump], [action: cross_arms], [action: phone_hold], [action: typing]
-- Camera Shots: [cam: wide], [cam: closeup], [cam: twoshot], [cam: ots_left], [cam: ots_right], [cam: pan_left], [cam: pan_right], [cam: tracking], [cam: shake]
-- Sound Effects: [sfx: phone_ring], [sfx: ping], [sfx: door_slam], [sfx: vine_boom], [sfx: record_scratch], [sfx: crickets], [sfx: whoosh], [sfx: footsteps]
-
-TTS PRONUNCIATION RULES:
-1. Keep each character 100% in spoken English (no Roman Hinglish like "Yaar"/"mummy") if using an English voice, OR 100% Devanagari Hindi if using a Hindi voice.
-2. Spell out all numbers, times, and acronyms ("ten in the morning", "hundred", "H R" — NEVER "10 AM", "100", "HR", or emojis).
-3. Put NOTHING outside ONE ```text code block below.
-
-REQUIRED OUTPUT FORMAT:
-```text
-TITLE: <Short Movie Title>
-ASPECT: 16:9
-SUBTITLES: cinema
-END: Subscribe @micd.own for Part 2!
-
-CAST:
-- Vikram | Kokoro Adam | normal
-- Meera | Kokoro Heart | normal
-
-=== SCENE 1: Late Morning Wakeup ===
-LOCATION: bedroom
-MOTION: static
-VEHICLE: none
-WEATHER: clear
-TRANSITION: fade_black
-BGM: quirky
-LAYOUT: stage
-BG_PROMPT: Warm sunny cluttered apartment bedroom with unmade bed, alarm clock, poster on wall, empty 2D vector style, no people
-Vikram: [confused] [angle: side_right] [action: sleep] Five more minutes... nobody noticed I missed the standup call.
-Meera: [angry] [enter: left] [action: point] [sfx: door_slam] It is eleven in the morning and your boss is in our living room!
-
-=== SCENE 2: Highway Chase ===
-LOCATION: highway_drive
-MOTION: drive_right
-VEHICLE: car_sedan
-WEATHER: clear
-TRANSITION: whip_pan
-BGM: upbeat
-LAYOUT: stage
-Vikram: [shock] [angle: side_right] [action: drive] [cam: wide] Hold on! Taking the shortcut through five traffic lights!
-Meera: [deadpan] [angle: side_right] [action: sit_talk] [cam: closeup] You are stuck behind a tractor in a school zone!
-```
-
-Create 3 to 5 funny connected movie scenes (around 25–40 dialogue turns) making full use of scrolling travel scenes (cars, trains, park jogging), sleeping/sitting/running poses, and camera angles!
-TOPIC: [Write your story idea here, e.g. "Road trip disaster in a rental auto-rickshaw" or "Training for a marathon at six in the morning"]
-LANGUAGE: English"""
+def get_ai_cinema_prompt(engine="all"):
+    """Return full AI Cinema Script Prompt tailored for audio engine + all built-in/custom BGs."""
+    from .ai_prompts import build_cinema_prompt
+    return build_cinema_prompt(engine=engine)
 
 
 def _resolve_location(raw_loc):

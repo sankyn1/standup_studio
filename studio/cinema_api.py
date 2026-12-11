@@ -153,8 +153,8 @@ def make_cinema_router(jobs, render_lock, speak_lock, default_workers_fn):
         return Response(content=buf.tobytes(), media_type="image/jpeg")
 
     @router.get("/api/cinema/prompt")
-    def cinema_prompt():
-        return {"prompt": get_ai_cinema_prompt()}
+    def cinema_prompt(engine: str = "all"):
+        return {"prompt": get_ai_cinema_prompt(engine=engine)}
 
     @router.post("/api/cinema/import")
     def cinema_import(req: CinemaImportReq):

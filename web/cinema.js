@@ -807,9 +807,10 @@
 
     $("cinBtnPrompt").addEventListener("click", async () => {
       try {
-        const d = await api("/api/cinema/prompt");
+        const eng = $("cinPromptEngine")?.value || "en_kokoro";
+        const d = await api(`/api/cinema/prompt?engine=${encodeURIComponent(eng)}`);
         await navigator.clipboard.writeText(d.prompt);
-        say("cinImportMsg", "Copied full Cinema AI Prompt (with ALL built-in + custom backgrounds)!", true);
+        say("cinImportMsg", "Copied Cinema AI Script Prompt (matched to selected audio engine & all backgrounds)!", true);
       } catch (e) {
         say("cinImportMsg", e.message);
       }

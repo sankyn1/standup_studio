@@ -107,7 +107,16 @@
           <div class="card-head">
             <span class="num" id="n1">1</span>
             <h2 id="h-audio">Audio and script</h2>
-            <button type="button" class="btn ghost small" id="btnExample" hidden>Try the example</button>
+            <div class="prompt-bar">
+              <select id="createPromptEngine" class="prompt-eng-sel" aria-label="AI prompt audio model">
+                <option value="en_kokoro" selected>Prompt: English (Kokoro)</option>
+                <option value="hi_kokoro">Prompt: Hindi (Kokoro)</option>
+                <option value="voxcpm_multi">Prompt: Mixed / Clone (VoxCPM)</option>
+                <option value="hi_piper">Prompt: Hindi (Piper)</option>
+              </select>
+              <button type="button" class="btn ghost small" id="createBtnPrompt">Copy AI Prompt</button>
+              <button type="button" class="btn ghost small" id="btnExample" hidden>Try the example</button>
+            </div>
           </div>
           <fieldset class="field">
             <legend class="sr">Where the audio comes from</legend>
@@ -289,7 +298,16 @@
           <div class="card-head">
             <span class="num" id="convN2">2</span>
             <h2 id="h-conv2">Write conversation script</h2>
-            <button type="button" class="btn small ghost" id="convBtnSample">Load sample conversation</button>
+            <div class="prompt-bar">
+              <select id="convPromptEngine" class="prompt-eng-sel" aria-label="Conversation AI prompt audio model">
+                <option value="en_kokoro" selected>Prompt: English (Kokoro)</option>
+                <option value="hi_kokoro">Prompt: Hindi (Kokoro)</option>
+                <option value="voxcpm_multi">Prompt: Mixed / Clone (VoxCPM)</option>
+                <option value="hi_piper">Prompt: Hindi (Piper)</option>
+              </select>
+              <button type="button" class="btn small ghost" id="convBtnPrompt">Copy AI Prompt</button>
+              <button type="button" class="btn small ghost" id="convBtnSample">Load sample conversation</button>
+            </div>
           </div>
           <div class="conv-chips-wrap">
             <span class="hint">Insert speaker line:</span>
@@ -382,7 +400,16 @@
           <div class="card-head">
             <span class="num">1</span>
             <h2 id="h-mv0">Paste a script from ChatGPT, Claude or Gemini</h2>
-            <button type="button" class="btn small ghost" id="mvBtnPrompt">Copy AI Prompt</button>
+            <div class="prompt-bar">
+              <select id="mvPromptEngine" class="prompt-eng-sel" aria-label="Movie AI prompt audio model">
+                <option value="en_kokoro" selected>Prompt: English (Kokoro)</option>
+                <option value="hi_kokoro">Prompt: Hindi (Kokoro)</option>
+                <option value="voxcpm_multi">Prompt: Mixed / Clone (VoxCPM)</option>
+                <option value="hi_piper">Prompt: Hindi (Piper)</option>
+                <option value="all">Prompt: All Engines</option>
+              </select>
+              <button type="button" class="btn small ghost" id="mvBtnPrompt">Copy AI Prompt</button>
+            </div>
           </div>
           <label class="field"><span>Paste the entire AI script here — characters, voices, locations, BGM, transitions &amp; all scenes build automatically</span>
             <textarea id="mvImportText" rows="5" placeholder="TITLE: Morning Panic&#10;CAST:&#10;- Mic Bhai | Kokoro Adam | normal&#10;- Mic Didi | Kokoro Heart | normal&#10;=== SCENE 1: Home ===&#10;LOCATION: living_room&#10;BGM: quirky&#10;Mic Bhai: [smug] Hello!"></textarea></label>
@@ -502,7 +529,14 @@
           <div class="card-head">
             <span class="num">1</span>
             <h2 id="h-cin0">AI Cinema Script &amp; Backgrounds</h2>
-            <div class="cin-head-btns">
+            <div class="cin-head-btns prompt-bar">
+              <select id="cinPromptEngine" class="prompt-eng-sel" aria-label="Cinema V2 AI prompt audio model">
+                <option value="en_kokoro" selected>Prompt: English (Kokoro)</option>
+                <option value="hi_kokoro">Prompt: Hindi (Kokoro)</option>
+                <option value="voxcpm_multi">Prompt: Mixed / Clone (VoxCPM)</option>
+                <option value="hi_piper">Prompt: Hindi (Piper)</option>
+                <option value="all">Prompt: All Engines</option>
+              </select>
               <button type="button" class="btn small ghost" id="cinBtnPrompt">Copy AI Script Prompt</button>
               <button type="button" class="btn small" id="cinBtnToggleBgStudio" aria-controls="cinBgStudio" aria-expanded="false">AI background studio</button>
             </div>
@@ -896,7 +930,7 @@
   <p class="msg" id="voxStatusMsg" role="status"></p>
   <div class="grid2">
     <label class="field"><span>VoxCPM Server URL</span>
-      <input type="url" id="voxUrl" value="http://127.0.0.1:8080" placeholder="http://127.0.0.1:8080"></label>
+      <input type="url" id="voxUrl" value="http://127.0.0.1:7865" placeholder="http://127.0.0.1:7865"></label>
     <label class="field"><span>Model ID</span>
       <input type="text" id="voxModel" value="openbmb/VoxCPM2" placeholder="openbmb/VoxCPM2"></label>
   </div>

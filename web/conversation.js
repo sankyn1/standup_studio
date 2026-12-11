@@ -721,6 +721,22 @@
     document.addEventListener("stage-sync", () => renderConvStage());
     document.addEventListener("config-ready", initConv);
     document.addEventListener("voices-updated", () => renderCast());
+    $("convBtnPrompt")?.addEventListener("click", async () => {
+      try {
+        const eng = $("convPromptEngine")?.value || "en_kokoro";
+        const names = conv.selected.map((id) => charById(id)?.name || id).join(",");
+        const { prompt } = await api(`/api/prompts?screen=conversation&engine=${encodeURIComponent(eng)}&cast=${encodeURIComponent(names)}`);
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(prompt);
+          say("convSpeakMsg", "Copied AI Conversation Prompt! Paste into ChatGPT/Claude/Gemini with your topic.", true);
+        } else {
+          $("convScript").value = prompt;
+          say("convSpeakMsg", "Prompt placed in script box.", true);
+        }
+      } catch (e) {
+        say("convSpeakMsg", e.message);
+      }
+    });
     document.addEventListener("tab", (e) => {
       if (e.detail === "conversation") renderConvStage();
     });

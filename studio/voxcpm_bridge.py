@@ -13,7 +13,7 @@ from .config import VOICE_DIR
 
 VOXCPM_CFG_PATH = os.path.join(VOICE_DIR, "voxcpm_config.json")
 VOXCPM_REF_DIR = os.path.join(VOICE_DIR, "voxcpm_refs")
-DEFAULT_VOXCPM_URL = "http://127.0.0.1:8080"
+DEFAULT_VOXCPM_URL = "http://127.0.0.1:7865"
 
 BUILTIN_VOXCPM_VOICES = [
     {
@@ -157,17 +157,14 @@ def save_voxcpm_reference(name, audio_bytes, prompt_text=""):
 
 
 def is_voxcpm_ready(url=None, timeout=0.6):
-    """Quickly check whether a local/LAN VoxCPM HTTP server responds."""
+    """Verify an actual VoxCPM HTTP server responds with HTTP 200 on `/health` or `/v1/models`."""
     base = (url or get_voxcpm_config()["url"]).rstrip("/")
-    for path in ("/health", "/v1/models", "/"):
+    for path in ("/health", "/v1/models"):
         try:
             req = urllib.request.Request(base + path, headers={"User-Agent": "StandupStudio/1.0"})
             with urllib.request.urlopen(req, timeout=timeout) as resp:
-                if 200 <= resp.status < 500:
+                if resp.status == 200:
                     return True
-        except urllib.error.HTTPError as e:
-            if e.code < 500:
-                return True
         except Exception:
             continue
     return False

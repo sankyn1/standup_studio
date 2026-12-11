@@ -135,6 +135,28 @@ Meera: [laugh] Works cleanly!"""
         self.assertEqual(r_up.status_code, 200)
         self.assertEqual(r_up.json()["created"]["id"], "voxcpm:ref:test_clone")
 
+    def test_per_screen_and_engine_prompts(self):
+        client = TestClient(web_app.app)
+        for screen, expect in (
+            ("standup", "SOLO REEL FORMAT"),
+            ("conversation", "CONVERSATION SCREEN"),
+            ("movie", "Movie V1"),
+            ("cinema", "Cinema V2"),
+        ):
+            for eng, marker in (
+                ("en_kokoro", "Kokoro Adam"),
+                ("hi_kokoro", "PURE DEVANAGARI"),
+                ("voxcpm_multi", "VoxCPM Expressive"),
+                ("hi_piper", "Piper Offline Hindi"),
+            ):
+                r = client.get("/api/prompts", params={"screen": screen, "engine": eng, "cast": "Vikram,Meera"})
+                self.assertEqual(r.status_code, 200)
+                txt = r.json()["prompt"]
+                self.assertIn(expect, txt)
+                self.assertIn(marker, txt)
+        self.assertIn("PURE DEVANAGARI", client.get("/api/movie/prompt?engine=hi_kokoro").json()["prompt"])
+        self.assertIn("VoxCPM", client.get("/api/cinema/prompt?engine=voxcpm_multi").json()["prompt"])
+
 
 if __name__ == "__main__":
     unittest.main()
