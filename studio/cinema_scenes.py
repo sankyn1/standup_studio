@@ -7,6 +7,7 @@ import re
 import cv2
 import numpy as np
 
+from . import depth25d as D25
 from .config import BG_DIR
 from .scenes import build_scene as _build_base_scene
 
@@ -578,7 +579,7 @@ def _build_parallax_layers(scene_name, rw, rh):
 
     if scene_name == "bedroom":
         sky = _make_sky_strip(rw, rh, (108, 92, 118), (82, 72, 92), stars=False, clouds=False)
-        _rect(sky, 0, int(0.68 * rh), rw, rh, (66, 78, 102))
+        D25.add_perspective_floor(sky, int(0.68 * rh), (84, 98, 128), (54, 64, 86), n_planks=12, sheen_cx=0.52)
         _rect(sky, 0, int(0.665 * rh), rw, int(0.68 * rh), (138, 146, 162))
         # Night window + stars
         _rect(sky, int(0.72 * rw), int(0.14 * rh), int(0.90 * rw), int(0.44 * rh), (54, 34, 24))
@@ -592,7 +593,7 @@ def _build_parallax_layers(scene_name, rw, rh):
 
     if scene_name == "kitchen":
         sky = _make_sky_strip(rw, rh, (210, 216, 224), (186, 198, 208), stars=False, clouds=False)
-        _rect(sky, 0, int(0.68 * rh), rw, rh, (152, 164, 178))
+        D25.add_perspective_floor(sky, int(0.68 * rh), (174, 184, 198), (130, 142, 156), n_planks=10, sheen_cx=0.50)
         _rect(mid, int(0.06 * rw), int(0.38 * rh), int(0.26 * rw), int(0.76 * rh), (206, 212, 218, 255))
         _rect(mid, int(0.28 * rw), int(0.50 * rh), int(0.94 * rw), int(0.75 * rh), (120, 146, 172, 255))
         _rect(mid, int(0.27 * rw), int(0.48 * rh), int(0.95 * rw), int(0.51 * rh), (235, 238, 242, 255))
@@ -601,7 +602,8 @@ def _build_parallax_layers(scene_name, rw, rh):
 
     if scene_name == "classroom":
         sky = _make_sky_strip(rw, rh, (192, 206, 216), (176, 192, 204), stars=False, clouds=False)
-        _rect(sky, 0, int(0.68 * rh), rw, rh, (108, 128, 152))
+        D25.add_perspective_floor(sky, int(0.68 * rh), (128, 150, 178), (88, 106, 128), n_planks=12, sheen_cx=0.50)
+        sky = D25.add_sunbeams(sky, [(0.05 * rw, 0.12 * rh, 0.35 * rw, rh, 0.25 * rw)], intensity=0.10)
         _rect(mid, int(0.18 * rw), int(0.14 * rh), int(0.82 * rw), int(0.50 * rh), (58, 92, 52, 255))
         cv2.rectangle(mid, (int(0.18 * rw), int(0.14 * rh)), (int(0.82 * rw), int(0.50 * rh)), (74, 112, 154, 255), max(6, int(10 * m)))
         cv2.circle(mid, (int(0.90 * rw), int(0.20 * rh)), int(38 * m), (242, 244, 246, 255), -1, cv2.LINE_AA)
@@ -609,7 +611,7 @@ def _build_parallax_layers(scene_name, rw, rh):
 
     if scene_name == "hospital":
         sky = _make_sky_strip(rw, rh, (230, 236, 230), (212, 224, 214), stars=False, clouds=False)
-        _rect(sky, 0, int(0.68 * rh), rw, rh, (186, 196, 192))
+        D25.add_perspective_floor(sky, int(0.68 * rh), (204, 214, 210), (164, 176, 172), n_planks=10, sheen_cx=0.50)
         _rect(mid, int(0.08 * rw), int(0.10 * rh), int(0.24 * rw), int(0.72 * rh), (186, 214, 184, 255))
         _rect(mid, int(0.76 * rw), int(0.24 * rh), int(0.92 * rw), int(0.42 * rh), (42, 46, 48, 255))
         cv2.line(mid, (int(0.78 * rw), int(0.33 * rh)), (int(0.90 * rw), int(0.33 * rh)), (84, 232, 112, 255), max(2, int(3 * m)))
@@ -618,14 +620,14 @@ def _build_parallax_layers(scene_name, rw, rh):
 
     if scene_name == "courtroom":
         sky = _make_sky_strip(rw, rh, (72, 86, 116), (56, 68, 96), stars=False, clouds=False)
-        _rect(sky, 0, int(0.68 * rh), rw, rh, (52, 68, 98))
+        D25.add_perspective_floor(sky, int(0.68 * rh), (72, 92, 132), (42, 56, 82), n_planks=12, sheen_cx=0.50)
         _rect(mid, int(0.22 * rw), int(0.50 * rh), int(0.78 * rw), int(0.74 * rh), (64, 92, 134, 255))
         _rect(mid, int(0.20 * rw), int(0.47 * rh), int(0.80 * rw), int(0.51 * rh), (84, 118, 168, 255))
         return {"sky": sky, "far": far, "mid": mid, "ground": ground, "cabin": None, "y_h": 0.68}
 
     if scene_name == "gym":
         sky = _make_sky_strip(rw, rh, (86, 88, 96), (62, 66, 74), stars=False, clouds=False)
-        _rect(sky, 0, int(0.68 * rh), rw, rh, (46, 46, 52))
+        D25.add_perspective_floor(sky, int(0.68 * rh), (58, 58, 66), (36, 36, 42), n_planks=10, sheen_cx=0.50)
         # Large wall mirrors + dumbbell rack
         _rect(mid, int(0.12 * rw), int(0.14 * rh), int(0.88 * rw), int(0.58 * rh), (156, 168, 180, 120))
         _rect(mid, int(0.08 * rw), int(0.58 * rh), int(0.32 * rw), int(0.72 * rh), (44, 48, 54, 255))
@@ -800,6 +802,7 @@ def draw_vehicle_layer(frame, rw, rh, vehicle, info, layer="front"):
         dark_in = (42, 46, 56)
 
         if layer == "back":
+            D25.draw_ground_shadow(frame, cx, bot_y + 18 * m, body_w * 0.48, 22 * m, intensity=0.52)
             # Car cabin interior backdrop & headrests
             cabin_pts = np.array([
                 [int(cx - body_w * 0.36), sill_y],
@@ -847,6 +850,7 @@ def draw_vehicle_layer(frame, rw, rh, vehicle, info, layer="front"):
         sill_y = int(base_y - 115 * m)
         bot_y = int(base_y - 16 * m)
         if layer == "back":
+            D25.draw_ground_shadow(frame, cx, bot_y + 16 * m, body_w * 0.44, 18 * m, intensity=0.50)
             _round_box(frame, cx - body_w * 0.42, roof_y + 18 * m, cx + body_w * 0.28, sill_y, 16 * m, (38, 42, 46))
             return frame
         # Canopy + classic yellow-green body

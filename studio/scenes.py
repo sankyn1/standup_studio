@@ -2,6 +2,7 @@
 import math
 import numpy as np
 import cv2
+from . import depth25d as D25
 
 SCENE_NAMES = ("stage", "living_room", "office", "cafe", "street", "phone_call")
 
@@ -47,9 +48,9 @@ def build_scene(scene_name, rw, rh):
         bg = top_c * (1 - wall_t) + bot_c * wall_t
         bg += rng.normal(0, 2.2, (rh, rw, 1)).astype(np.float32)
         bg_u8 = np.clip(bg, 0, 255).astype(np.uint8)
-        # Floor & baseboard
+        # Floor & baseboard with 2.5D receding perspective planks + window sunbeams
         y_trim = int(0.68 * rh)
-        _rect(bg_u8, 0, y_trim, rw, rh, (36, 48, 66))
+        D25.add_perspective_floor(bg_u8, y_trim, (52, 68, 94), (30, 40, 58), n_planks=14, sheen_cx=0.72, sheen_r=0.40)
         _rect(bg_u8, 0, y_trim - int(14 * sy), rw, y_trim, (82, 92, 108))
         # Framed wall art
         fx0, fx1 = int(0.16 * rw), int(0.32 * rw)
@@ -84,10 +85,12 @@ def build_scene(scene_name, rw, rh):
 
         spot = np.exp(-(((xx - rw * 0.75) / max(320, rw * 0.35)) ** 2 + ((yy - rh * 0.30) / max(260, rh * 0.32)) ** 2))[..., None]
         light = spot * np.array([110.0, 150.0, 195.0], np.float32) * 0.45
+        bg_u8 = D25.add_sunbeams(bg_u8, [(0.66 * rw, 0.14 * rh, 0.34 * rw, rh, 0.24 * rw)], beam_bgr=(195, 226, 255), intensity=0.14)
 
     elif scene_name == "office":
-        # Crisp bright-slate modern comedy office with glass partition & whiteboard
+        # Crisp bright-slate modern 2.5D comedy office with glass partition, floor & whiteboard
         bg_u8 = np.full((rh, rw, 3), (68, 62, 56), np.uint8)
+        D25.add_perspective_floor(bg_u8, int(0.70 * rh), (72, 66, 62), (44, 40, 38), n_planks=12, sheen_cx=0.50, sheen_r=0.42)
         # Glass pane divider backdrop
         _rect(bg_u8, int(0.06 * rw), int(0.08 * rh), int(0.94 * rw), int(0.70 * rh), (84, 78, 70))
         for gx in np.linspace(0.18 * rw, 0.84 * rw, 5):
@@ -122,8 +125,9 @@ def build_scene(scene_name, rw, rh):
         light = spot * np.array([155.0, 165.0, 175.0], np.float32) * 0.38
 
     elif scene_name == "cafe":
-        # Warm wood-paneled cafe with pendant lamps & chalkboard menu
+        # Warm 2.5D wood-paneled cafe with receding floor planks, pendant lamps & beams
         bg_u8 = np.full((rh, rw, 3), (38, 44, 62), np.uint8)
+        D25.add_perspective_floor(bg_u8, int(0.68 * rh), (48, 68, 102), (28, 38, 58), n_planks=12, sheen_cx=0.50, sheen_r=0.42)
         for px in range(0, rw, max(16, int(72 * sx))):
             cv2.line(bg_u8, (px, int(0.55 * rh)), (px, rh), (26, 30, 44), max(2, int(3 * sx)))
         _rect(bg_u8, 0, 0.55 * rh, rw, 0.57 * rh, (64, 80, 108))
@@ -147,6 +151,7 @@ def build_scene(scene_name, rw, rh):
         fg[..., :3] *= fg[..., 3:4]
 
         bg_u8 = np.clip(bg_u8.astype(np.float32) + rng.normal(0, 2.0, (rh, rw, 1)), 0, 255).astype(np.uint8)
+        bg_u8 = D25.add_sunbeams(bg_u8, [(0.21 * rw, 0.19 * rh, 0.10 * rw, rh, 0.24 * rw), (0.73 * rw, 0.19 * rh, 0.62 * rw, rh, 0.24 * rw)], beam_bgr=(165, 222, 255), intensity=0.12)
         s1 = np.exp(-(((xx - rw * 0.24) / max(240, rw * 0.25)) ** 2 + ((yy - rh * 0.28) / max(240, rh * 0.30)) ** 2))
         s2 = np.exp(-(((xx - rw * 0.76) / max(240, rw * 0.25)) ** 2 + ((yy - rh * 0.28) / max(240, rh * 0.30)) ** 2))
         light = np.maximum(s1, s2)[..., None] * np.array([105.0, 175.0, 255.0], np.float32) * 0.50
@@ -165,8 +170,7 @@ def build_scene(scene_name, rw, rh):
             y_top = int(0.74 * rh) - bh
             _rect(bg_u8, bx, y_top, bx + bw - 4, int(0.74 * rh), (38, 30, 42))
             bx += bw
-        _rect(bg_u8, 0, 0.74 * rh, rw, rh, (56, 54, 62))
-        cv2.line(bg_u8, (0, int(0.84 * rh)), (rw, int(0.84 * rh)), (78, 76, 86), max(2, int(4 * sy)))
+        D25.add_perspective_floor(bg_u8, int(0.74 * rh), (68, 66, 76), (42, 40, 48), n_planks=10, sheen_cx=0.22, sheen_r=0.36)
         # Streetlamp post left-center
         lx = int(0.14 * rw)
         cv2.line(bg_u8, (lx, int(0.12 * rh)), (lx, int(0.76 * rh)), (28, 30, 34), max(4, int(10 * sx)))

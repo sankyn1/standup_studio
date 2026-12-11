@@ -8,6 +8,7 @@ from .config import W, H, FPS
 from .character import Character
 from . import audio as A
 from . import captions as C
+from . import depth25d as D25
 from . import rig as RIG
 from . import scenes as SC
 from . import sfx
@@ -369,7 +370,15 @@ class Renderer:
             bg = np.where(bg.sum(2, keepdims=True) == 0, mortar, bg)
             bg = np.clip(bg + rng.normal(0, 5, (rh, rw, 1)).astype(np.float32), 0, 255)
 
-        self.base = np.clip(bg, 0, 255) * 0.55 * vig[..., None]
+        bg_u8 = np.clip(bg, 0, 255).astype(np.uint8)
+        y_stage = int(rh * 0.80)
+        D25.add_perspective_floor(
+            bg_u8, y_stage,
+            (48, 38, 62) if style == "neon_brick" else (44, 64, 94),
+            (22, 18, 32) if style == "neon_brick" else (24, 34, 52),
+            n_planks=12, sheen_cx=0.5, sheen_r=0.38,
+        )
+        self.base = bg_u8.astype(np.float32) * 0.62 * vig[..., None]
         spot = np.exp(-(((xx - cx) / max(430.0, rw * 0.36)) ** 2 + ((yy - rh * 0.27) / max(360.0, rh * 0.32)) ** 2))[..., None]
         beam = np.clip(1 - np.abs(xx - cx) / (rw * 0.11 + yy * 0.42), 0, 1)[..., None] * np.clip(1 - yy / (rh * 0.85), 0, 1)[..., None]
         warm = np.array([0.80, 0.72, 1.0], np.float32) if style == "neon_brick" else np.array([0.60, 0.86, 1.0], np.float32)
@@ -665,8 +674,10 @@ class Renderer:
         a = actor or self
         rgb = a.RGB[name].copy()
         self.draw_face(rgb, name, h, bk, actor=a, dh=dh)
+        rim_bgr = (255, 190, 235) if self.lighting == "neon" else ((185, 225, 255) if self.lighting == "warm" else (245, 215, 200))
         al = a.ALP[name]
-        return np.dstack([rgb.astype(np.float32)[..., ::-1] * al[..., None], al])   # premultiplied BGR + alpha
+        pre = np.dstack([rgb.astype(np.float32)[..., ::-1] * al[..., None], al])
+        return D25.apply_rim_light_and_ao(pre, key_dir=(-1.0 if getattr(a, "flip_x", False) else 1.0), rim_bgr=rim_bgr, strength=0.28)
 
     def _actor_motion(self, cid, t):
         """Return (visible, walk_dx, walk_dy) for actor `cid` at time `t`."""
@@ -745,8 +756,8 @@ class Renderer:
             return 1.12, cx, self.H * 0.44, kind
         return 1.0, self.W * 0.5, self.H * 0.45, "wide"
 
-    def _cinema_world_matrix(self, t, idx, prev_idx, cs):
-        """Return (Cam_world_3x3, zoom, focus_kind) interpolating smoothly across cuts."""
+    def _cinema_shot_params(self, t, idx, prev_idx, cs):
+        """Return interpolated `(zoom, fx, fy, kind)` for multi-plane 2.5D camera parallax."""
         z1, fx1, fy1, kind = self._shot_target(idx, t)
         if kind == "cut" or idx == prev_idx:
             z, fx, fy = z1, fx1, fy1
@@ -756,17 +767,22 @@ class Renderer:
             z = z0 + (z1 - z0) * blend
             fx = fx0 + (fx1 - fx0) * blend
             fy = fy0 + (fy1 - fy0) * blend
+        if kind == "shake":
+            d = max(0.0, t - cs)
+            if d < 0.55:
+                amp = math.exp(-d * 6.5) * 16.0 * self.res_scale
+                fx -= math.sin(d * 48.0) * amp
+                fy -= math.cos(d * 39.0) * amp * 0.6
+        return z, fx, fy, kind
+
+    def _cinema_world_matrix(self, t, idx, prev_idx, cs):
+        """Return (Cam_world_3x3, zoom, focus_kind) interpolating smoothly across cuts."""
+        z, fx, fy, kind = self._cinema_shot_params(t, idx, prev_idx, cs)
         max_dx = max(0.0, self.W * (z - 1.0) * 0.5)
         max_dy_lo = max(0.0, self.H * (z - 1.0) * 0.55)
         max_dy_hi = max(0.0, self.H * (z - 1.0) * 0.45)
         dx = _clamp((self.W * 0.5 - fx) * z, -max_dx, max_dx)
         dy = _clamp((self.H * 0.44 - fy) * z, -max_dy_lo, max_dy_hi)
-        if kind == "shake":
-            d = max(0.0, t - cs)
-            if d < 0.55:
-                amp = math.exp(-d * 6.5) * 16.0 * self.res_scale
-                dx += math.sin(d * 48.0) * amp
-                dy += math.cos(d * 39.0) * amp * 0.6
         return rot_about(self.W * 0.5, self.H * 0.5, 0.0, dx, dy, z), z, kind
 
     # ---- one frame (returns BGR uint8)
@@ -818,18 +834,42 @@ class Renderer:
                 frame = prev_f * (1.0 - u) + frame * u
                 if u < 0.5 and prev_mid is not None:
                     mid_layer = prev_mid
-        frame = self._draw_bgra_layer(frame, mid_layer)
-
         has_cam_cue = bool(self.cams and any(self.cams))
         use_world_cam = self.cinema_cam or has_cam_cue
         Cam_world = None
         world_zoom = 1.0
+        cz = 1.0
+        cfx, cfy = self.W * 0.5, self.H * 0.45
         if use_world_cam:
+            cz, cfx, cfy, _ck = self._cinema_shot_params(t, idx, prev_idx, cs)
             Cam_world, world_zoom, _ = self._cinema_world_matrix(t, idx, prev_idx, cs)
             Cam = np.eye(3, dtype=np.float64)
+            # 2.5D multi-plane depth separation on background & midground!
+            if abs(cz - 1.0) > 0.005:
+                M_bg, _ = D25.perspective_plane_matrix(self.W, self.H, cfx, cfy, cz, depth=0.45)
+                frame = cv2.warpAffine(frame, M_bg, (self.W, self.H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+                if cz >= 1.22:
+                    frame = cv2.GaussianBlur(frame, (0, 0), max(0.8, (cz - 1.18) * 12.0))
+                if mid_layer is not None:
+                    M_mid, _ = D25.perspective_plane_matrix(self.W, self.H, cfx, cfy, cz, depth=0.72)
+                    mid_w = cv2.warpAffine(mid_layer, M_mid, (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
+                    frame = self._draw_bgra_layer(frame, mid_w)
+            else:
+                frame = self._draw_bgra_layer(frame, mid_layer)
         else:
+            frame = self._draw_bgra_layer(frame, mid_layer)
             zoom = 1.0 + 0.05 * (t / self.total) + 0.010 * min(e, 1) + pulse
             Cam = rot_about(self.W * 0.5, self.H * 0.40, 0, 0, 0, zoom)
+
+        # Render cast into an isolated buffer so ground shadows + 1.0x camera depth stay sharp!
+        orig_frame_ref = frame
+        cast_buf = np.zeros((self.H, self.W, 4), dtype=np.float32)
+
+        def _comp_cast(layer_f, mult=1.0):
+            nonlocal cast_buf
+            al = layer_f[..., 3:4]
+            cast_buf[..., :3] = cast_buf[..., :3] * (1.0 - al) + layer_f[..., :3] * mult
+            cast_buf[..., 3:4] = np.clip(cast_buf[..., 3:4] + al * (1.0 - cast_buf[..., 3:4]), 0.0, 1.0)
 
         if self.cast_spec:
             active_spk = self.speakers[idx]
@@ -846,12 +886,13 @@ class Renderer:
                             a, idx, prev_idx, True, cur_e, t, cs, h, dh, bk_a, crowd, walk_dx, walk_dy,
                             cur_sc, cx_override=self.W * 0.5, th_override=self.H * 0.92, dim=1.0,
                         )
-                        frame = frame * (1 - wl[..., 3:4]) + wl[..., :3]
+                        _comp_cast(wl)
                     else:
                         chara = self.make_chara(cur_e, h, bk_a, actor=a, dh=dh)
                         if prev_e != cur_e and 0 <= fcr < 1:
                             f = fcr * fcr * (3 - 2 * fcr)
                             chara = self.make_chara(prev_e, h, bk_a, actor=a, dh=dh) * (1 - f) + chara * f
+                        chara = D25.warp_25d_card(chara, self.W * 0.5, self.H * 0.5, yaw_deg=4.5 * math.sin(t * 1.4), pitch_deg=2.5 * e, head_shift_px=2.2 * math.sin(t * 1.8), head_mask=a.HM)
                         head, body = chara * a.HM, chara * (1 - a.HM)
                         cur_g = self.gestures[idx] if (self.gestures and idx < len(self.gestures)) else "talk"
                         Bm = rot_about(self.W * 0.5, self.H * 0.91, 0.5 * math.sin(t * 1.1),
@@ -859,39 +900,37 @@ class Renderer:
                         if getattr(a, "rig", None) is not None:
                             pose = RIG.gesture_pose(cur_g, t, e=e, walking=(abs(walk_dx) > 1.0), phase=a.phase)
                             for wl, dim_l in a.rig.compose(head, Cam, Bm, pose, dim=1.0):
-                                frame = frame * (1 - wl[..., 3:4]) + wl[..., :3] * dim_l
+                                _comp_cast(wl, dim_l)
                         else:
                             hr = 1.1 * math.sin(t * 1.9) + 2.0 * e * math.sin(t * 7.4)
                             Hm = rot_about(a.head_pivot[0], a.head_pivot[1], hr, 3 * math.sin(t * 1.3), -6 * e)
                             Mb, Mh = Cam @ Bm, Cam @ Bm @ Hm
-                            wb = cv2.warpAffine(body, Mb[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
-                            wh = cv2.warpAffine(head, Mh[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
-                            frame = frame * (1 - wb[..., 3:4]) + wb[..., :3]
-                            frame = frame * (1 - wh[..., 3:4]) + wh[..., :3]
+                            _comp_cast(cv2.warpAffine(body, Mb[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0))
+                            _comp_cast(cv2.warpAffine(head, Mh[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0))
             else:
-                # Side-by-side stage: always draw back tier before front tier, active speaker on top within tier
                 draw_list = sorted(self.actor_order, key=lambda cid: (not self.actors[cid].back_tier, cid == active_spk))
-                blurred_bg = False
                 cur_g = self.gestures[idx] if (self.gestures and idx < len(self.gestures)) else "talk"
+                sh_buf = np.zeros((self.H, self.W, 3), dtype=np.float32) + 1.0
                 for cid in draw_list:
                     a = self.actors[cid]
                     visible, walk_dx, walk_dy = self._actor_motion(cid, t)
                     if not visible:
                         continue
                     is_spk = cid == active_spk and t < self.dur + 0.2
-                    if is_spk and use_world_cam and world_zoom >= 1.24 and not blurred_bg:
-                        frame = cv2.GaussianBlur(frame, (0, 0), max(0.8, (world_zoom - 1.20) * 14.0))
-                        blurred_bg = True
                     cur_e = self.exprs[idx] if cid == active_spk else self.reactions[idx].get(cid, "deadpan")
                     prev_e = (self.exprs[prev_idx] if cid == self.speakers[prev_idx]
                               else self.reactions[prev_idx].get(cid, "deadpan"))
                     bk_a = self._blink_at(t, a.blinks)
+                    # Ground contact shadow in actor plane (respecting stage jump lift)
+                    if not a.back_tier:
+                        sh_rx = (a.target_h * 0.16) if hasattr(a, "target_h") else (140 * self.res_scale)
+                        D25.draw_ground_shadow(sh_buf, a.cx + walk_dx, a.bottom_y - 10 * self.res_scale, sh_rx, max(8.0, sh_rx * 0.20), intensity=0.44, lift_px=max(0.0, -walk_dy))
                     if getattr(a, "vector", None) is not None:
                         wl = self._render_vector_actor_frame(
                             a, idx, prev_idx, is_spk, cur_e, t, cs, h, dh, bk_a, crowd, walk_dx, walk_dy,
                             cur_sc, dim=(1.0 if is_spk else 0.90),
                         )
-                        frame = frame * (1 - wl[..., 3:4]) + wl[..., :3]
+                        _comp_cast(wl)
                         continue
                     if cur_e not in a.RGB:
                         cur_e = next(iter(a.RGB))
@@ -901,6 +940,9 @@ class Renderer:
                     if prev_e != cur_e and 0 <= fcr < 1:
                         f = fcr * fcr * (3 - 2 * fcr)
                         chara = self.make_chara(prev_e, h if is_spk else 0.0, bk_a, actor=a, dh=dh if is_spk else 0.0) * (1 - f) + chara * f
+                    yaw_t = (5.0 if a.cx < self.W * 0.48 else -5.0) + (3.2 * math.sin(t * 1.8 + a.phase) if is_spk else 0.0)
+                    chara = D25.warp_25d_card(chara, a.cx, a.bottom_y * 0.65, yaw_deg=yaw_t, pitch_deg=(2.2 * e if is_spk else 0.0),
+                                              head_shift_px=(2.0 * math.sin(t * 1.6 + a.phase) if is_spk else 0.0), head_mask=a.HM)
                     head, body = chara * a.HM, chara * (1 - a.HM)
                     piv_y = a.bottom_y - 60 * self.res_scale
                     if is_spk:
@@ -923,38 +965,49 @@ class Renderer:
                         pose = RIG.gesture_pose(cur_g if is_spk else "idle", t, e=(e if is_spk else 0.0),
                                                 walking=(abs(walk_dx) > 1.0), phase=a.phase)
                         for wl, dim_l in a.rig.compose(head, Cam, Bm, pose, dim=dim):
-                            frame = frame * (1 - wl[..., 3:4]) + wl[..., :3] * dim_l
+                            _comp_cast(wl, dim_l)
                     else:
                         Mb, Mh = Cam @ Bm, Cam @ Bm @ Hm
-                        wb = cv2.warpAffine(body, Mb[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
-                        wh = cv2.warpAffine(head, Mh[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
-                        frame = frame * (1 - wb[..., 3:4]) + wb[..., :3] * dim
-                        frame = frame * (1 - wh[..., 3:4]) + wh[..., :3] * dim
+                        _comp_cast(cv2.warpAffine(body, Mb[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0), dim)
+                        _comp_cast(cv2.warpAffine(head, Mh[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0), dim)
+                if Cam_world is not None:
+                    sh_buf = cv2.warpAffine(sh_buf, Cam_world[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=(1.0, 1.0, 1.0))
+                frame = frame * sh_buf
         else:
+            # Solo Create screen: grounded shadow + 2.5D subtle perspective tilt & head parallax!
+            D25.draw_ground_shadow(frame, self.W * 0.5, self.H * 0.90, 180 * self.res_scale, 28 * self.res_scale, intensity=0.45)
             chara = self.make_chara(cur, h, bk, dh=dh)
             fcr = (t - cs) / 0.14
             if prev != cur and 0 <= fcr < 1:
                 f = fcr * fcr * (3 - 2 * fcr)
                 chara = self.make_chara(prev, h, bk, dh=dh) * (1 - f) + chara * f
+            chara = D25.warp_25d_card(chara, self.W * 0.5, self.H * 0.55, yaw_deg=4.0 * math.sin(t * 1.15), pitch_deg=2.2 * e,
+                                      head_shift_px=2.0 * math.sin(t * 1.65), head_mask=self.HM)
             head, body = chara * self.HM, chara * (1 - self.HM)
             Bm = rot_about(self.W * 0.5, self.H * 0.91, 0.5 * math.sin(t * 1.1), 2 * math.sin(t * 0.8), 4 * e)
             if getattr(self, "rig", None) is not None:
                 cur_g = self.gestures[idx] if (self.gestures and idx < len(self.gestures)) else "talk"
                 pose = RIG.gesture_pose(cur_g, t, e=e, walking=False, phase=0.0)
                 for wl, dim_l in self.rig.compose(head, Cam, Bm, pose, dim=1.0):
-                    frame = frame * (1 - wl[..., 3:4]) + wl[..., :3] * dim_l
+                    _comp_cast(wl, dim_l)
             else:
                 hr = 1.1 * math.sin(t * 1.9) + 2.0 * e * math.sin(t * 7.4)
                 Hm = rot_about(self.head_pivot[0], self.head_pivot[1], hr, 3 * math.sin(t * 1.3), -6 * e)
                 Mb, Mh = Cam @ Bm, Cam @ Bm @ Hm
-                wb = cv2.warpAffine(body, Mb[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
-                wh = cv2.warpAffine(head, Mh[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
-                frame = frame * (1 - wb[..., 3:4]) + wb[..., :3]
-                frame = frame * (1 - wh[..., 3:4]) + wh[..., :3]
+                _comp_cast(cv2.warpAffine(body, Mb[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0))
+                _comp_cast(cv2.warpAffine(head, Mh[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0))
 
-        frame = self._draw_bgra_layer(frame, fg_layer)
+        # Warp cast layer at exact 1.0x camera space & foreground props at 1.28x 2.5D depth!
         if Cam_world is not None:
-            frame = cv2.warpAffine(frame, Cam_world[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+            cast_buf = cv2.warpAffine(cast_buf, Cam_world[:2], (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
+        frame = frame * (1.0 - cast_buf[..., 3:4]) + cast_buf[..., :3]
+        if fg_layer is not None:
+            if use_world_cam and abs(cz - 1.0) > 0.005:
+                M_fg, _ = D25.perspective_plane_matrix(self.W, self.H, cfx, cfy, cz, depth=1.28)
+                fg_w = cv2.warpAffine(fg_layer, M_fg, (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
+                frame = self._draw_bgra_layer(frame, fg_w)
+            else:
+                frame = self._draw_bgra_layer(frame, fg_layer)
         if black_fade < 1.0:
             frame = frame * black_fade
         frame = frame * self.grad

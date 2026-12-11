@@ -2,6 +2,7 @@
 import math
 import cv2
 import numpy as np
+from . import depth25d as D25
 
 
 VECTOR_ACTIONS = (
@@ -577,4 +578,4 @@ def render_vector_actor(char_spec, canvas_w, canvas_h, cx, ground_y, target_h, p
 
     al_f = cv2.GaussianBlur(al.astype(np.float32) / 255.0, (0, 0), 0.5)
     bgr_f = bgr.astype(np.float32) * (dim * al_f[..., None])
-    return np.dstack([bgr_f, al_f])
+    return D25.apply_rim_light_and_ao(np.dstack([bgr_f, al_f]), key_dir=(1.0 if yaw <= 0 else -1.0), strength=0.30)

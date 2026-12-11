@@ -3,6 +3,7 @@ import math
 import cv2
 import numpy as np
 
+from . import depth25d as D25
 from .vector_rig import blend_pose as _base_blend, pose_at as _base_pose_at
 
 CINEMA_ACTIONS = (
@@ -777,6 +778,7 @@ def render_cinema_actor(char_spec, canvas_w, canvas_h, cx, ground_y, target_h, p
     pre_s = bgr.astype(np.float32) * (dim * al_s[..., None])
     pre_1x = cv2.resize(pre_s, (bw, bh), interpolation=cv2.INTER_AREA)
     al_1x = np.clip(cv2.resize(al_s, (bw, bh), interpolation=cv2.INTER_AREA), 0.0, 1.0)
+    actor_1x = D25.apply_rim_light_and_ao(np.dstack([pre_1x, al_1x]), key_dir=(1.0 if yaw <= 0 else -1.0), strength=0.32)
 
     out = np.zeros((canvas_h, canvas_w, 4), dtype=np.float32)
     x0, y0 = max(0, box_x0), max(0, box_y0)
@@ -784,6 +786,5 @@ def render_cinema_actor(char_spec, canvas_w, canvas_h, cx, ground_y, target_h, p
     if x1 > x0 and y1 > y0:
         sx0, sy0 = x0 - box_x0, y0 - box_y0
         sx1, sy1 = sx0 + (x1 - x0), sy0 + (y1 - y0)
-        out[y0:y1, x0:x1, :3] = pre_1x[sy0:sy1, sx0:sx1]
-        out[y0:y1, x0:x1, 3] = al_1x[sy0:sy1, sx0:sx1]
+        out[y0:y1, x0:x1] = actor_1x[sy0:sy1, sx0:sx1]
     return out

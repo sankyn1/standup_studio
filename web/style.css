@@ -99,30 +99,40 @@ audio { width: 100%; margin-bottom: var(--space-4); }
 .phone {
   position: relative; width: min(100%, 300px, max(200px, calc((100dvh - 470px) * .5625 + 12px))); aspect-ratio: 9 / 16; margin-inline: auto; overflow: hidden;
   border: 6px solid var(--bg); border-radius: 30px; box-shadow: 0 0 0 1px var(--border-strong), var(--shadow-3);
+  perspective: 900px;
   background:
+    radial-gradient(ellipse 56% 14% at 50% 88%, rgba(255,205,135,.22), transparent 70%),
+    linear-gradient(to bottom, transparent 78%, rgba(12,8,8,.55) 79%, rgba(62,40,24,.94) 81%, rgba(24,14,10,.98) 100%),
     radial-gradient(ellipse at 50% 35%, rgba(255,190,110,.35), transparent 62%),
     repeating-linear-gradient(0deg, transparent 0 17px, rgba(0,0,0,.45) 17px 19px),
     #3b1e19;
 }
-.phone img { position: relative; position: absolute; inset: auto 0 0; width: 100%; z-index: 1; }
+.phone img { position: absolute; inset: auto 0 0; width: 100%; z-index: 1; filter: drop-shadow(0 14px 12px rgba(0,0,0,.65)) drop-shadow(0 -1px 6px rgba(255,210,160,.18)); transition: transform .25s ease-out, filter .25s ease-out; }
 .phone.wide { width: 100%; aspect-ratio: 16 / 9; border-radius: 18px; }
 .phone.wide img { height: 92%; width: auto; max-width: 100%; left: 50%; translate: -50%; }
 .phone.wide .neon { font-size: .78rem; padding: 2px 9px; top: 5%; }
 .phone.wide .bubble { font-size: .78rem; bottom: 8%; left: 10%; right: 10%; }
 .phone.bg-curtain {
   background:
+    radial-gradient(ellipse 56% 14% at 50% 88%, rgba(255,205,135,.20), transparent 70%),
+    linear-gradient(to bottom, transparent 78%, rgba(12,8,8,.55) 79%, rgba(56,36,22,.94) 81%, rgba(20,12,10,.98) 100%),
     radial-gradient(ellipse at 50% 30%, rgba(255,190,110,.30), transparent 62%),
     repeating-linear-gradient(90deg, rgba(110,16,32,.95) 0 14px, rgba(58,8,18,.95) 14px 28px),
     #320710;
 }
 .phone.bg-neon_brick {
   background:
+    radial-gradient(ellipse 56% 14% at 50% 88%, rgba(90,200,255,.20), transparent 70%),
+    linear-gradient(to bottom, transparent 78%, rgba(10,12,24,.58) 79%, rgba(36,30,52,.94) 81%, rgba(14,12,24,.98) 100%),
     radial-gradient(ellipse at 50% 35%, rgba(160,120,255,.28), transparent 62%),
     repeating-linear-gradient(0deg, transparent 0 17px, rgba(0,0,0,.55) 17px 19px),
     #1c2033;
 }
 .phone.bg-minimal {
-  background: radial-gradient(ellipse at 50% 32%, rgba(255,195,120,.22), rgba(20,14,22,.96) 72%);
+  background:
+    radial-gradient(ellipse 56% 14% at 50% 88%, rgba(255,195,120,.16), transparent 70%),
+    linear-gradient(to bottom, transparent 78%, rgba(10,8,12,.55) 79%, rgba(34,26,38,.94) 81%, rgba(12,10,14,.98) 100%),
+    radial-gradient(ellipse at 50% 32%, rgba(255,195,120,.22), rgba(20,14,22,.96) 72%);
 }
 .stage-beams { position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: 0; transition: opacity .2s; }
 .stage-beams.lit-club {
@@ -170,8 +180,8 @@ audio { width: 100%; margin-bottom: var(--space-4); }
 #convCastCount { white-space: nowrap; margin-left: auto; }
 .conv-spk-pill { display: inline-block; padding: 1px 7px; margin-right: 4px; border-radius: 999px; font-size: .72rem; font-weight: 800; color: #120b10; vertical-align: middle; }
 .conv-cast-stage { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-.conv-actor { position: absolute; bottom: 2%; left: 50%; transform: translateX(-50%); max-width: none !important; width: auto !important; inset: auto auto 2% 50% !important; object-fit: contain; transition: opacity .2s, filter .2s, transform .2s; }
-.conv-actor.dim { opacity: .66; filter: brightness(.72); }
+.conv-actor { position: absolute; bottom: 2%; left: 50%; transform: translateX(-50%) translateZ(0); max-width: none !important; width: auto !important; inset: auto auto 2% 50% !important; object-fit: contain; filter: drop-shadow(0 16px 12px rgba(0,0,0,.68)) drop-shadow(0 -1px 5px rgba(255,215,170,.22)); transition: opacity .2s, filter .2s, transform .2s; }
+.conv-actor.dim { opacity: .72; transform: translateX(-50%) scale(.95); filter: brightness(.74) drop-shadow(0 10px 8px rgba(0,0,0,.55)); }
 .conv-actor.solo { height: 84%; }
 .conv-actor.wide-solo { height: 92%; bottom: 0; }
 .conv-actor.row2-0 { left: 27% !important; height: 74%; }

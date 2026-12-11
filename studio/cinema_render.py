@@ -14,6 +14,7 @@ from . import audio as A
 from . import captions as C
 from . import cinema_rig as CR
 from . import cinema_scenes as CS
+from . import depth25d as D25
 from . import sfx
 from .character import Character
 from .config import FPS
@@ -263,8 +264,43 @@ class CinemaRenderer:
         wea = self.chunk_weathers[idx] or self.weather
 
         world = self._world(scene_now)
-        frame, winfo = world.compose(t, motion=w_mot, vehicle=veh, weather=wea, bg_speed=self.bg_speed)
-        frame = CS.draw_vehicle_layer(frame, self.W, self.H, veh, winfo, layer="back")
+        bg_frame, winfo = world.compose(t, motion=w_mot, vehicle=veh, weather=wea, bg_speed=self.bg_speed)
+
+        # Resolve Cinema 2.5D camera params up front so world & cast separate by depth plane!
+        z, fx, fy, cam_kind = 1.0, self.W * 0.5, self.H * 0.45, "wide"
+        if self.cinema_cam and self.cams[idx] != "none":
+            z1, fx1, fy1, cam_kind = self._shot_target(idx, t)
+            if cam_kind == "cut" or idx == prev_idx:
+                z, fx, fy = z1, fx1, fy1
+            else:
+                z0, fx0, fy0, _ = self._shot_target(prev_idx, t)
+                bl = _smoothstep((t - cs) / 0.45)
+                z = z0 + (z1 - z0) * bl
+                fx = fx0 + (fx1 - fx0) * bl
+                fy = fy0 + (fy1 - fy0) * bl
+            if cam_kind == "shake":
+                fx += math.sin(t * 42.0) * 12.0 * self.res_scale
+                fy += math.cos(t * 51.0) * 9.0 * self.res_scale
+
+        # Apply 0.58x parallax warp + subtle shallow DoF bokeh blur on background during closeups
+        do_cam_warp = abs(z - 1.0) > 0.005 or cam_kind == "shake"
+        if do_cam_warp:
+            M_bg, _ = D25.perspective_plane_matrix(self.W, self.H, fx, fy, z, depth=0.58)
+            frame = cv2.warpAffine(bg_frame, M_bg, (self.W, self.H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+            if z >= 1.18 and scene_now != "train_window":
+                frame = cv2.GaussianBlur(frame, (0, 0), max(0.8, (z - 1.14) * 10.0))
+        else:
+            frame = bg_frame
+
+        has_veh = veh not in ("none", "", "train_cabin")
+        if has_veh:
+            vb = CS.draw_vehicle_layer(np.zeros((self.H, self.W, 3), np.uint8), self.W, self.H, veh, winfo, layer="back")
+            vb_mask = (np.max(vb, axis=2, keepdims=True) > 0).astype(np.float32)
+            if do_cam_warp:
+                M_1x, _ = D25.perspective_plane_matrix(self.W, self.H, fx, fy, z, depth=1.0)
+                vb = cv2.warpAffine(vb, M_1x, (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
+                vb_mask = cv2.warpAffine(vb_mask, M_1x, (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)[..., None]
+            frame = np.clip(frame.astype(np.float32) * (1.0 - vb_mask) + vb.astype(np.float32) * vb_mask, 0, 255).astype(np.uint8)
 
         active_spk = self.speakers[idx]
         active_expr = self.exprs[idx]
@@ -280,16 +316,25 @@ class CinemaRenderer:
         in_car = veh in ("car_sedan", "car_suv", "auto_rickshaw", "bike", "bus")
         in_train = veh == "train_cabin" or scene_now == "train_window"
 
-        # Render cast layer cleanly onto background
+        actors_layer = np.zeros((self.H, self.W, 4), dtype=np.float32)
+        shadow_att = np.ones((self.H, self.W, 3), dtype=np.float32)
+
+        def _accum_actor(lay_f):
+            al = lay_f[:, :, 3:4]
+            actors_layer[:, :, :3] = actors_layer[:, :, :3] * (1.0 - al) + lay_f[:, :, :3]
+            actors_layer[:, :, 3:4] = np.clip(actors_layer[:, :, 3:4] + al * (1.0 - actors_layer[:, :, 3:4]), 0.0, 1.0)
+
         for slot_i, cid in enumerate(visible_ids):
             a = self.actors[cid]
             if not a.is_vector:
-                # Cutout PNG fallback
                 en = resolve(active_expr if cid == active_spk else active_reacts.get(cid, "deadpan"), set(a.rgb_cache.keys()))
                 al = a.alp_cache[en]
                 rgb = a.rgb_cache[en]
                 f_layer = np.dstack([rgb.astype(np.float32)[..., ::-1] * al[..., None], al])
-                _overlay_rgba_f32(frame, f_layer)
+                f_layer = D25.apply_rim_light_and_ao(f_layer, key_dir=(1.0 if a.cx < self.W * 0.5 else -1.0), strength=0.28)
+                f_layer = D25.warp_25d_card(f_layer, a.cx, self.H * 0.55, yaw_deg=(4.0 * math.sin(t * 1.4 + a.phase)))
+                D25.draw_ground_shadow(shadow_att, a.cx, self.H * 0.89, 135 * self.res_scale, 22 * self.res_scale, intensity=0.40)
+                _accum_actor(f_layer)
                 continue
 
             vis, wdx, wdy = self._actor_walk_offset(cid, t)
@@ -300,13 +345,11 @@ class CinemaRenderer:
             ex = active_expr if is_spk else active_reacts.get(cid, "deadpan")
             ex = resolve(ex, {"deadpan", "smirk", "wink", "laughing", "shocked", "angry", "confused", "shrug", "sad", "thinking", "point"})
 
-            # Determine world-aware slot center & ground anchor
             if self.layout == "cutaway":
                 acx = 0.5 * self.W + wdx
                 gy = 0.89 * self.H + wdy + bob
                 th = 0.72 * self.H
             elif in_car:
-                # Seat cast side-by-side inside vehicle windows!
                 offsets = {1: (0.0,), 2: (-0.07, 0.07), 3: (-0.11, 0.0, 0.11), 4: (-0.13, -0.04, 0.04, 0.13)}.get(n_vis, (-0.07, 0.07))
                 acx = (0.50 + offsets[slot_i % len(offsets)]) * self.W + wdx
                 gy = 0.84 * self.H + wdy + bob
@@ -321,7 +364,6 @@ class CinemaRenderer:
                 gy = a.base_ground_y + wdy
                 th = a.target_h
 
-            # Resolve facing + angle
             ang = self.angles[idx] if is_spk and self.angles[idx] else "auto"
             f_str = self.facings[idx] if is_spk and self.facings[idx] else None
             if f_str == "left":
@@ -344,7 +386,6 @@ class CinemaRenderer:
             else:
                 fac = a.default_facing
 
-            # Resolve action (explicit > vehicle/world auto > speaking/listening fallback)
             cur_act = self.actions[idx] if is_spk and self.actions[idx] else None
             if not cur_act:
                 if abs(wdx) > 4.0:
@@ -375,6 +416,12 @@ class CinemaRenderer:
                 p_prev = CR.pose_at(prev_act, t, e=0.2, facing=fac, phase=a.phase, angle=self.angles[prev_idx] or "auto")
                 pose = CR.blend_pose(p_prev, pose, _smoothstep((t - cs) / 0.24))
 
+            # Draw grounded 2.5D contact shadow on stage/room ground unless riding inside car/train
+            if not in_car and not in_train:
+                lift = max(0.0, -pose.get("hip_dy", 0.0) * (th / 540.0))
+                sh_w = th * (0.28 if pose.get("sleep_mode", 0.0) > 0.5 else 0.14)
+                D25.draw_ground_shadow(shadow_att, acx, gy - 4.0 * self.res_scale, sh_w, max(6.0, th * 0.028), intensity=0.45, lift_px=lift)
+
             blink = 0.0 if ex in BLINKS_OFF else max(0.0, math.sin((t + a.phase) * 1.45) - 0.965) * 28.0
             dim = 1.0 if is_spk else 0.92
             layer = CR.render_cinema_actor(
@@ -383,31 +430,29 @@ class CinemaRenderer:
                 look_x=0.35 * fac if abs(fac) > 0.1 else 0.0, dim=dim, t=t,
                 show_chair=(not in_car and not in_train), inside_vehicle=(in_car or in_train),
             )
-            _overlay_rgba_f32(frame, layer)
+            _accum_actor(layer)
 
-        # Vehicle front pass + world foreground effects (cabin frame, rain, speed streaks)
-        frame = CS.draw_vehicle_layer(frame, self.W, self.H, veh, winfo, layer="front")
+        # Apply 1.0x camera warp onto shadows + actors + vehicle front, keeping sky parallax separated!
+        if do_cam_warp:
+            M_1x, _ = D25.perspective_plane_matrix(self.W, self.H, fx, fy, z, depth=1.0)
+            shadow_att = cv2.warpAffine(shadow_att, M_1x, (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=(1.0, 1.0, 1.0))
+            actors_layer = cv2.warpAffine(actors_layer, M_1x, (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=(0, 0, 0, 0))
+            frame = np.clip(frame.astype(np.float32) * shadow_att, 0, 255).astype(np.uint8)
+            _overlay_rgba_f32(frame, actors_layer)
+            if has_veh:
+                vf = CS.draw_vehicle_layer(np.zeros((self.H, self.W, 3), np.uint8), self.W, self.H, veh, winfo, layer="front")
+                vf_mask = (np.max(vf, axis=2, keepdims=True) > 0).astype(np.float32)
+                vf = cv2.warpAffine(vf, M_1x, (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
+                vf_mask = cv2.warpAffine(vf_mask, M_1x, (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)[..., None]
+                frame = np.clip(frame.astype(np.float32) * (1.0 - vf_mask) + vf.astype(np.float32) * vf_mask, 0, 255).astype(np.uint8)
+        else:
+            frame = np.clip(frame.astype(np.float32) * shadow_att, 0, 255).astype(np.uint8)
+            _overlay_rgba_f32(frame, actors_layer)
+            if has_veh:
+                frame = CS.draw_vehicle_layer(frame, self.W, self.H, veh, winfo, layer="front")
+
+        # World foreground fx (train window frame / rain streaks / speed lines)
         frame = world.draw_foreground_fx(frame, t, winfo)
-
-        # Cinema Camera framing with smooth interpolation
-        if self.cinema_cam and not self.cams[idx] == "none":
-            z1, fx1, fy1, kind = self._shot_target(idx, t)
-            if kind == "cut" or idx == prev_idx:
-                z, fx, fy = z1, fx1, fy1
-            else:
-                z0, fx0, fy0, _ = self._shot_target(prev_idx, t)
-                bl = _smoothstep((t - cs) / 0.45)
-                z = z0 + (z1 - z0) * bl
-                fx = fx0 + (fx1 - fx0) * bl
-                fy = fy0 + (fy1 - fy0) * bl
-            if abs(z - 1.0) > 0.005 or kind == "shake":
-                if kind == "shake":
-                    fx += math.sin(t * 42.0) * 12.0 * self.res_scale
-                    fy += math.cos(t * 51.0) * 9.0 * self.res_scale
-                sx = _clamp(fx - self.W / (2.0 * z), 0.0, max(0.0, self.W - self.W / z))
-                sy = _clamp(fy - self.H / (2.0 * z), 0.0, max(0.0, self.H - self.H / z))
-                M = np.array([[z, 0.0, -sx * z], [0.0, z, -sy * z]], np.float32)
-                frame = cv2.warpAffine(frame, M, (self.W, self.H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 
         # Captions, end card, watermark
         if talking and idx < len(self.caps):
