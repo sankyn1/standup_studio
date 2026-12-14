@@ -106,7 +106,7 @@ class ProgressEtaTests(unittest.TestCase):
 
     def test_async_audio_job_endpoints_and_active_filter(self):
         client = TestClient(web_app.app)
-        chars = client.get("/api/characters").json()
+        chars = client.get("/api/config").json()["characters"]
         self.assertGreaterEqual(len(chars), 2)
         c1, c2 = chars[0]["id"], chars[1]["id"]
 

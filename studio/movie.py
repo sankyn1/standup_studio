@@ -152,7 +152,11 @@ def render_movie(project, out_path, *, draft=False, workers=None, progress=None,
                 prog(base_f + (0.01 + 0.14 * (done / max(total_c, 1))) * span_f, f"{label}: {msg}")
 
             wav_path = os.path.join(tmp, f"scene_{idx:03d}.wav")
-            timing, _dur = tts.synthesize_dialogue(chunks, speakers_by_char, wav_path, progress=_mv_audio_prog)
+            import inspect
+            if "progress" in inspect.signature(tts.synthesize_dialogue).parameters:
+                timing, _dur = tts.synthesize_dialogue(chunks, speakers_by_char, wav_path, progress=_mv_audio_prog)
+            else:
+                timing, _dur = tts.synthesize_dialogue(chunks, speakers_by_char, wav_path)
 
             key = _scene_hash(
                 {
