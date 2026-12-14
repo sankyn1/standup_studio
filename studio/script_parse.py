@@ -7,6 +7,30 @@ END_RE = re.compile(r"(?<=[\.\!\?।…])\s+|(?<=,)\s+|(?<=—)\s*|(?<=\.\.\.)\s
 ROTATE = ["smirk", "deadpan", "shrug", "smirk"]
 
 
+def extract_emotion_and_spoken(text, tag_map=None):
+    """Separate bracketed `[emotion]` tags from spoken dialogue text so tags are never read aloud.
+
+    Returns `(emotion_or_none, clean_spoken_text)`.
+    """
+    raw = text or ""
+    emotion = None
+    for m in TAG_RE.finditer(raw):
+        tag = m.group(1).strip().lower()
+        if "pause" in tag or ":" in tag:
+            continue
+        if tag_map:
+            for key, mapped in tag_map.items():
+                if key in tag:
+                    emotion = mapped
+                    break
+        else:
+            emotion = tag
+        if emotion:
+            break
+    spoken = re.sub(r"\s+", " ", TAG_RE.sub("", raw)).strip()
+    return emotion, spoken
+
+
 def _tag_to_expr(tag, tag_map, valid):
     t = tag.lower()
     for key, expr in tag_map.items():

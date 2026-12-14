@@ -724,6 +724,7 @@ async function init() {
     if (config.voxcpm) {
       $("voxUrl").value = config.voxcpm.url || "http://127.0.0.1:7865";
       $("voxModel").value = config.voxcpm.model || "openbmb/VoxCPM2";
+      if ($("voxSteps") && config.voxcpm.steps) $("voxSteps").value = String(config.voxcpm.steps);
       $("voxDot")?.classList.toggle("online", !!config.voxcpm.ready);
       say("voxStatusMsg", config.voxcpm.ready ? `Connected to VoxCPM server at ${config.voxcpm.url}` : `Server offline at ${config.voxcpm.url} (CPU note: VoxCPM runs fastest on CUDA or LAN GPU).`, !!config.voxcpm.ready);
     }
@@ -733,6 +734,7 @@ async function init() {
         const st = await api("/api/voices/voxcpm");
         $("voxUrl").value = st.url || "http://127.0.0.1:7865";
         $("voxModel").value = st.model || "openbmb/VoxCPM2";
+        if ($("voxSteps") && st.steps) $("voxSteps").value = String(st.steps);
         $("voxDot")?.classList.toggle("online", !!st.ready);
         say("voxStatusMsg", st.ready ? `Connected to VoxCPM server at ${st.url}` : `Server offline at ${st.url}. Run run_voxcpm_server.bat first.`, !!st.ready);
       } catch { /* ignore */ }
@@ -743,7 +745,11 @@ async function init() {
         const st = await api("/api/voices/voxcpm", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url: $("voxUrl").value, model: $("voxModel").value }),
+          body: JSON.stringify({
+            url: $("voxUrl").value,
+            model: $("voxModel").value,
+            steps: Number($("voxSteps")?.value || 6),
+          }),
         });
         $("voxDot")?.classList.toggle("online", !!st.ready);
         state.voices.forEach((v) => { if (v.engine === "voxcpm") v.ready = !!st.ready; });

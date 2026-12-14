@@ -51,6 +51,13 @@ if errorlevel 1 (
     )
 )
 
-echo Starting VoxCPM server at http://127.0.0.1:7865 ...
+if "%VOXCPM_THREADS%"=="" set "VOXCPM_THREADS=2"
+if "%VOXCPM_INTEROP_THREADS%"=="" set "VOXCPM_INTEROP_THREADS=1"
+if "%VOXCPM_DEFAULT_STEPS%"=="" set "VOXCPM_DEFAULT_STEPS=6"
+set "OMP_NUM_THREADS=%VOXCPM_THREADS%"
+set "MKL_NUM_THREADS=%VOXCPM_THREADS%"
+set "OPENBLAS_NUM_THREADS=%VOXCPM_THREADS%"
+
+echo Starting VoxCPM server at http://127.0.0.1:7865 (threads=%VOXCPM_THREADS%, default_steps=%VOXCPM_DEFAULT_STEPS%) ...
 ".venv_voxcpm\Scripts\python.exe" tools\voxcpm_server.py --host 127.0.0.1 --port 7865
 pause

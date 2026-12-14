@@ -93,7 +93,7 @@ class VoxcpmTests(unittest.TestCase):
 
             rate, speak_fn = tts.speaker("voxcpm:ref:mic_hero", "normal")
             samples = speak_fn("Testing local VoxCPM cloning!")
-            self.assertEqual(rate, 44100)
+            self.assertEqual(rate, 48000)
             self.assertEqual(samples.dtype, np.int16)
             self.assertGreater(len(samples), rate // 4)
             self.assertTrue(received and "prompt_wav_b64" in received[0])

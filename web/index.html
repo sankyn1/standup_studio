@@ -942,6 +942,13 @@
     <label class="field"><span>Model ID</span>
       <input type="text" id="voxModel" value="openbmb/VoxCPM2" placeholder="openbmb/VoxCPM2"></label>
   </div>
+  <label class="field"><span>Quality / Speed (Inference Timesteps)</span>
+    <select id="voxSteps">
+      <option value="6">6 steps — Recommended CPU balance (~35% faster, full clarity)</option>
+      <option value="8">8 steps — High quality (~17% faster)</option>
+      <option value="10">10 steps — Baseline studio quality (slowest on CPU)</option>
+      <option value="4">4 steps — Fast draft preview (softer volume)</option>
+    </select></label>
   <div class="cap-bar vox-bar">
     <button type="button" class="btn small primary" id="voxBtnSaveCfg">Save &amp; Test Server</button>
     <small class="hint">Tip: Run <code>run_voxcpm_server.bat</code> on Windows (needs Python 3.10–3.12).</small>

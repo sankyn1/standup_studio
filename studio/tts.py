@@ -1,11 +1,26 @@
-"""Read a script aloud with a local Piper or Kokoro-82M voice. Nothing leaves this computer after the voice is downloaded."""
-import os, shutil, tempfile, urllib.request, wave
+"""Read a script aloud with a local Piper, Kokoro-82M, or VoxCPM voice."""
+import atexit, hashlib, os, re, shutil, tempfile, urllib.request, wave
 from pathlib import Path
 
 import numpy as np
 
 from .config import VOICE_DIR
 from . import voxcpm_bridge as VOXCPM
+
+_TEMP_ANCHOR_FILES: list[str] = []
+
+
+def _cleanup_anchors():
+    for p in _TEMP_ANCHOR_FILES:
+        if p and os.path.exists(p):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+
+
+atexit.register(_cleanup_anchors)
+_TAG_RE = re.compile(r"\[([^\]]+)\]")
 
 # Pratham and Priyamvada are CC BY-NC-SA 4.0. Rohan's licence is IIT Madras's own; see README.
 # Kokoro-82M voices are Apache 2.0.
@@ -156,16 +171,44 @@ def _kokoro_speaker(meta, speed):
 
 def _voxcpm_speaker(meta, speed):
     spd = SPEEDS[speed]
-    # Use native VoxCPM server sample rate cleanly (44.1kHz / 48kHz / 24kHz depending on model version)
     cfg = VOXCPM.get_voxcpm_config()
-    probe_rate = 44100 if "VoxCPM2" in cfg.get("model", "") else 16000
+    info = VOXCPM.get_voxcpm_server_info(timeout=0.35)
+    fallback_sr = 48000 if "VoxCPM2" in str(info.get("model") or cfg.get("model", "")) else 16000
+    probe_rate = int(info.get("sample_rate") or fallback_sr)
+    session_seed = int(hashlib.sha256((meta.get("id") or meta.get("voice") or "default").encode()).hexdigest()[:8], 16)
+    anchor_state = {"ref_wav": meta.get("ref_wav")}
 
-    def speak(text):
-        if not any(c.isalnum() for c in text):
+    def speak(text, emotion=None):
+        clean = _spoken(text)
+        if not any(c.isalnum() for c in clean):
             return np.zeros(0, dtype=np.int16)
-        sr, pcm = VOXCPM.voxcpm_synthesize(text, meta, speed_scale=spd)
-        return resample_int16(pcm, sr, probe_rate) if sr != probe_rate else pcm
+        sr, pcm = VOXCPM.voxcpm_synthesize(
+            clean,
+            meta,
+            speed_scale=spd,
+            emotion=emotion,
+            seed=session_seed,
+            ref_wav_override=anchor_state["ref_wav"],
+        )
+        out = resample_int16(pcm, sr, probe_rate) if sr != probe_rate else pcm
+        # Auto-anchor zero-shot built-in voices on first non-trivial chunk so speaker identity stays locked
+        if not anchor_state["ref_wav"] and len(out) >= int(probe_rate * 0.65):
+            try:
+                fd, tmp_anchor = tempfile.mkstemp(prefix="vox_anchor_", suffix=".wav")
+                os.close(fd)
+                clip = out[:int(probe_rate * 6.0)]
+                with wave.open(tmp_anchor, "wb") as w:
+                    w.setnchannels(1)
+                    w.setsampwidth(2)
+                    w.setframerate(probe_rate)
+                    w.writeframes(clip.astype("<i2").tobytes())
+                anchor_state["ref_wav"] = tmp_anchor
+                _TEMP_ANCHOR_FILES.append(tmp_anchor)
+            except OSError:
+                pass
+        return out
 
+    speak._is_voxcpm = True
     return probe_rate, speak
 
 
@@ -199,9 +242,61 @@ def speaker(voice_id, speed="normal"):
 
 
 def _spoken(text):
+    text = _TAG_RE.sub("", text or "")
     for mark in '"“”‘’':
         text = text.replace(mark, "")
-    return text.replace("—", ", ").strip()
+    return re.sub(r"\s+", " ", text.replace("—", ", ")).strip()
+
+
+def _match_rms_int16(samples, target_rms=0.055):
+    if not len(samples):
+        return samples
+    f = samples.astype(np.float32) / 32768.0
+    rms = float(np.sqrt(np.mean(f ** 2)))
+    if rms < 1e-4:
+        return samples
+    gain = max(0.7, min(1.55, target_rms / rms))
+    return np.clip(f * gain * 32767.0, -32767, 32767).astype(np.int16)
+
+
+def _group_chunks(chunks, max_chars=320, max_sentences=3, same_speaker=False):
+    """Merge short caption chunks at sentence/break boundaries into 3-4 sentence VoxCPM groups."""
+    groups = []
+    cur = []
+    cur_text = ""
+    sent_count = 0
+    for ch in chunks:
+        txt = _spoken(ch["text"])
+        cand = f"{cur_text} {txt}".strip() if cur_text else txt
+        is_sent_end = ch["text"].rstrip().endswith((".", "!", "?", "।", "…"))
+        prev_has_break = bool(cur and cur[-1].get("gap") in ("pause", "turn"))
+        speaker_changed = bool(same_speaker and cur and cur[-1].get("speaker") != ch.get("speaker"))
+        if cur and (prev_has_break or speaker_changed or sent_count >= max_sentences or len(cand) > max_chars):
+            groups.append(cur)
+            cur = [ch]
+            cur_text = txt
+            sent_count = 1 if is_sent_end else 0
+        else:
+            cur.append(ch)
+            cur_text = cand
+            if is_sent_end:
+                sent_count += 1
+    if cur:
+        groups.append(cur)
+    return groups
+
+
+def _subalign_group(group_chunks, start_t, audio_pcm, rate):
+    """Map individual visual caption timings across one synthesized multi-chunk audio segment."""
+    dur = len(audio_pcm) / float(rate)
+    if len(group_chunks) == 1:
+        return [[start_t, start_t + dur]]
+    from . import align as AL
+    from . import audio as A
+    pcm_16k = resample_int16(audio_pcm, rate, 16000).astype(np.float32) / 32768.0
+    st, en = A.pauses(pcm_16k, 16000)
+    sub_t = AL.align_pauses(group_chunks, st, en, dur)
+    return [[start_t + s, start_t + e] for s, e in sub_t]
 
 
 def _trim(samples, rate):
@@ -227,15 +322,61 @@ def synthesize(chunks, rate, speak, out_path, progress=None):
     def silence(seconds):
         return np.zeros(int(round(seconds * rate)), dtype=np.int16)
 
+    if getattr(speak, "_is_voxcpm", False) and len(chunks) > 1:
+        groups = _group_chunks(chunks, max_chars=320, max_sentences=3, same_speaker=False)
+        pieces = [silence(LEAD_IN)]
+        total = len(pieces[0])
+        timing = []
+        n_chunks = max(len(chunks), 1)
+        done = 0
+        target_rms = None
+        for g_idx, grp in enumerate(groups):
+            if progress:
+                progress(done, n_chunks, f"Generating speech batch {g_idx + 1}/{len(groups)} (lines {done + 1}-{done + len(grp)})")
+            joined = " ".join(_spoken(c["text"]) for c in grp if _spoken(c["text"])).strip()
+            emo = next((c.get("expr") for c in grp if c.get("expr")), None)
+            said = _trim(speak(joined, emotion=emo), rate) if joined else silence(0)
+            if not len(said):
+                said = silence(SILENT_LINE)
+            if target_rms is None:
+                f0 = said.astype(np.float32) / 32768.0
+                target_rms = max(0.035, min(0.10, float(np.sqrt(np.mean(f0 ** 2))) or 0.055))
+            said = _match_rms_int16(said, target_rms)
+            t0 = total / rate if g_idx > 0 else 0.0
+            grp_timings = _subalign_group(grp, t0, said, rate)
+            gap = silence(_gap_after(grp[-1]))
+            pieces += [said, gap]
+            total += len(said) + len(gap)
+            if grp_timings:
+                grp_timings[-1][1] = total / rate
+            timing.extend(grp_timings)
+            done += len(grp)
+            if progress:
+                progress(done, n_chunks, f"Generated speech batch {g_idx + 1}/{len(groups)}")
+        duration = total / rate
+        if timing:
+            timing[-1][1] = duration
+        with wave.open(out_path, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes(np.concatenate(pieces).astype("<i2").tobytes())
+        return timing, duration
+
     pieces, starts = [silence(LEAD_IN)], []
     total, speech_end = len(pieces[0]), 0
     n_chunks = max(len(chunks), 1)
+    is_vox = getattr(speak, "_is_voxcpm", False)
     for i, chunk in enumerate(chunks):
         if progress:
             progress(i, n_chunks, f"Generating audio line {i + 1} of {len(chunks)}")
         starts.append(total / rate if i else 0.0)
         text = _spoken(chunk["text"])
-        said = _trim(speak(text), rate) if text else silence(0)
+        if text:
+            raw_said = speak(text, emotion=chunk.get("expr")) if is_vox else speak(text)
+            said = _trim(raw_said, rate)
+        else:
+            said = silence(0)
         if not len(said):
             said = silence(SILENT_LINE)
         gap = silence(_gap_after(chunk))
@@ -273,6 +414,68 @@ def synthesize_dialogue(chunks, speakers_by_char, out_path, target_rate=_KOKORO_
     def silence(seconds):
         return np.zeros(int(round(seconds * target_rate)), dtype=np.int16)
 
+    has_vox = any(getattr(fn, "_is_voxcpm", False) for _sr, fn in speakers_by_char.values())
+    if has_vox and len(chunks) > 1:
+        groups = _group_chunks(chunks, max_chars=320, max_sentences=3, same_speaker=True)
+        pieces = [silence(LEAD_IN)]
+        total = len(pieces[0])
+        timing = []
+        n_chunks = max(len(chunks), 1)
+        done = 0
+        for g_idx, grp in enumerate(groups):
+            spk = grp[0]["speaker"]
+            rate, speak_fn = speakers_by_char[spk]
+            is_vox = getattr(speak_fn, "_is_voxcpm", False)
+            if not is_vox and len(grp) > 1:
+                for sub_c in grp:
+                    if progress:
+                        progress(done, n_chunks, f"Generating line {done + 1} of {len(chunks)} ({spk})")
+                    t0 = total / target_rate if done > 0 else 0.0
+                    txt = _spoken(sub_c["text"])
+                    said = resample_int16(_trim(speak_fn(txt), rate), rate, target_rate) if txt else silence(0)
+                    if not len(said):
+                        said = silence(SILENT_LINE)
+                    gap = silence(_gap_after(sub_c))
+                    pieces += [said, gap]
+                    total += len(said) + len(gap)
+                    timing.append([t0, total / target_rate])
+                    done += 1
+                    if progress:
+                        progress(done, n_chunks, f"Generated line {done} of {len(chunks)} ({spk})")
+                continue
+
+            if progress:
+                progress(done, n_chunks, f"Generating lines {done + 1}-{done + len(grp)} of {len(chunks)} ({spk})")
+            joined = " ".join(_spoken(c["text"]) for c in grp if _spoken(c["text"])).strip()
+            emo = next((c.get("expr") for c in grp if c.get("expr")), None)
+            if joined:
+                raw_said = speak_fn(joined, emotion=emo) if is_vox else speak_fn(joined)
+                said = resample_int16(_trim(raw_said, rate), rate, target_rate)
+            else:
+                said = silence(0)
+            if not len(said):
+                said = silence(SILENT_LINE)
+            t0 = total / target_rate if g_idx > 0 else 0.0
+            grp_timings = _subalign_group(grp, t0, said, target_rate)
+            gap = silence(_gap_after(grp[-1]))
+            pieces += [said, gap]
+            total += len(said) + len(gap)
+            if grp_timings:
+                grp_timings[-1][1] = total / target_rate
+            timing.extend(grp_timings)
+            done += len(grp)
+            if progress:
+                progress(done, n_chunks, f"Generated lines through {done} of {len(chunks)} ({spk})")
+        duration = total / target_rate
+        if timing:
+            timing[-1][1] = duration
+        with wave.open(out_path, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(target_rate)
+            w.writeframes(np.concatenate(pieces).astype("<i2").tobytes())
+        return timing, duration
+
     pieces, starts = [silence(LEAD_IN)], []
     total = len(pieces[0])
     n_chunks = max(len(chunks), 1)
@@ -284,7 +487,11 @@ def synthesize_dialogue(chunks, speakers_by_char, out_path, target_rate=_KOKORO_
         starts.append(total / target_rate if i else 0.0)
         rate, speak_fn = speakers_by_char[chunk["speaker"]]
         text = _spoken(chunk["text"])
-        said = resample_int16(_trim(speak_fn(text), rate), rate, target_rate) if text else silence(0)
+        if text:
+            raw_said = speak_fn(text, emotion=chunk.get("expr")) if getattr(speak_fn, "_is_voxcpm", False) else speak_fn(text)
+            said = resample_int16(_trim(raw_said, rate), rate, target_rate)
+        else:
+            said = silence(0)
         if not len(said):
             said = silence(SILENT_LINE)
         gap = silence(_gap_after(chunk))

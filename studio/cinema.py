@@ -232,24 +232,52 @@ def synthesize_cinema_scene_audio(pid, scene_idx, chunks, speakers_by_char, cast
             if progress:
                 progress(done_chunks, total_chunks, f"Aligned recording ({done_chunks}/{len(chunks)})")
         else:
-            # Synthesize each chunk cleanly via AI TTS
+            # Synthesize turn via AI TTS (batch same turn when using VoxCPM for consistent speaker & speed)
             rate, speak_fn = speakers_by_char[spk]
-            for ci, chunk in enumerate(t_chunks):
+            is_vox = getattr(speak_fn, "_is_voxcpm", False)
+            if is_vox and len(t_chunks) > 1:
                 if progress:
-                    progress(done_chunks, total_chunks, f"Generating audio {done_chunks + 1}/{len(chunks)} ({spk})")
-                t_start = (total / _RATE) if (g_idx > 0 or ci > 0) else 0.0
-                spoken = tts._spoken(chunk["text"])
-                said = tts.resample_int16(tts._trim(speak_fn(spoken), rate), rate, _RATE) if spoken else sil(0)
+                    progress(done_chunks, total_chunks, f"Generating turn {done_chunks + 1}-{done_chunks + len(t_chunks)}/{len(chunks)} ({spk})")
+                joined = " ".join(tts._spoken(c["text"]) for c in t_chunks if tts._spoken(c["text"])).strip()
+                emo = next((c.get("expr") for c in t_chunks if c.get("expr")), None)
+                t_start = (total / _RATE) if g_idx > 0 else 0.0
+                said = tts.resample_int16(tts._trim(speak_fn(joined, emotion=emo), rate), rate, _RATE) if joined else sil(0)
                 if not len(said):
                     said = sil(tts.SILENT_LINE)
-                g_sec = tts.GAPS["turn"] if (ci == len(t_chunks) - 1) else tts._gap_after(chunk)
-                gap = sil(g_sec)
+                turn_dur = len(said) / float(_RATE)
+                rec_16k = tts.resample_int16(said, _RATE, 16000).astype(np.float32) / 32768.0
+                st, en = A.pauses(rec_16k, 16000)
+                sub_t = AL.align_pauses(t_chunks, st, en, turn_dur)
+                for k_c, (cs, ce) in enumerate(sub_t):
+                    end_pad = tts.GAPS["turn"] if k_c == len(sub_t) - 1 else 0.0
+                    timing.append([t_start + cs, t_start + ce + end_pad])
+                gap = sil(tts.GAPS["turn"])
                 pieces += [said, gap]
                 total += len(said) + len(gap)
-                timing.append([t_start, total / _RATE])
-                done_chunks += 1
+                done_chunks += len(t_chunks)
                 if progress:
                     progress(done_chunks, total_chunks, f"Generated audio {done_chunks}/{len(chunks)} ({spk})")
+            else:
+                for ci, chunk in enumerate(t_chunks):
+                    if progress:
+                        progress(done_chunks, total_chunks, f"Generating audio {done_chunks + 1}/{len(chunks)} ({spk})")
+                    t_start = (total / _RATE) if (g_idx > 0 or ci > 0) else 0.0
+                    spoken = tts._spoken(chunk["text"])
+                    if spoken:
+                        raw_said = speak_fn(spoken, emotion=chunk.get("expr")) if is_vox else speak_fn(spoken)
+                        said = tts.resample_int16(tts._trim(raw_said, rate), rate, _RATE)
+                    else:
+                        said = sil(0)
+                    if not len(said):
+                        said = sil(tts.SILENT_LINE)
+                    g_sec = tts.GAPS["turn"] if (ci == len(t_chunks) - 1) else tts._gap_after(chunk)
+                    gap = sil(g_sec)
+                    pieces += [said, gap]
+                    total += len(said) + len(gap)
+                    timing.append([t_start, total / _RATE])
+                    done_chunks += 1
+                    if progress:
+                        progress(done_chunks, total_chunks, f"Generated audio {done_chunks}/{len(chunks)} ({spk})")
             used_sources.append(("auto", 0.0))
 
     duration = total / float(_RATE)
