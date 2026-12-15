@@ -42,7 +42,8 @@ a { color: var(--primary); }
   #view-conversation:has(#convN3.done) .step[data-step="3"]
   /* Cinema: cinema.js never sets .done on its card numbers, so no tick lines */
 ) { --dot-bg: var(--success); --dot-bd: var(--success); --dot-fg: var(--on-primary); --dot-fs: 0; --tick: ""; --done-sr: " (done)"; color: var(--text); }
-.card-head h2 { min-width: 0; overflow-wrap: anywhere; }
+.card .card-head { flex-wrap: wrap; row-gap: var(--space-2); }
+.card-head h2 { min-width: 0; flex: 1 1 210px; overflow-wrap: break-word; }
 .hint-sub { margin-left: var(--space-2); }
 summary h2 { min-width: 0; }
 .summary-hint { color: var(--muted); font-size: var(--fs-sm); }
@@ -418,7 +419,7 @@ audio { width: 100%; margin-bottom: var(--space-4); }
 .conv-ctrl select { text-overflow: ellipsis; font-size: var(--fs-sm); }
 .conv-member:not(.active) .conv-ctrl select { color: var(--muted); border-style: dashed; }
 @media (max-width: 560px) { #cinScenes .mv-scene-btns { margin-left: 0; } .cin-scene-preview { width: 100%; } }
-@media (min-width: 561px) { #view-cinema .cin-head-btns { flex-wrap: nowrap; flex: none; } #view-cinema .cin-head-btns .btn { white-space: nowrap; } }
+@media (min-width: 561px) { #view-cinema .cin-head-btns { flex-wrap: wrap; max-width: 100%; } #view-cinema .cin-head-btns .btn { white-space: nowrap; } }
 /* status dot: hollow when offline, filled when online (shape, not only colour) */
 .vox-dot { width: 10px; height: 10px; border-radius: 50%; background: transparent; border: 2px solid var(--accent-amber); display: inline-block; flex: none; }
 .vox-dot.online { background: var(--success); border-color: var(--success); }
@@ -428,7 +429,7 @@ audio { width: 100%; margin-bottom: var(--space-4); }
 #viewer .btn { min-height: 48px; }
 #voxcpmDlg { width: min(560px, 100% - 24px); }
 #voxcpmDlg .viewer-head { position: sticky; top: calc(-1 * var(--space-4)); z-index: 1; margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) var(--space-3); padding: var(--space-3) var(--space-4); background: var(--surface-2); border-bottom: 1px solid var(--border); }
-.prompt-bar { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.prompt-bar { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-left: auto; max-width: 100%; }
 .prompt-eng-sel { width: auto; max-width: 100%; min-height: 40px; padding: 4px 10px; font-size: var(--fs-sm); }
 #voxcpmDlg .hint { margin-bottom: var(--space-3); }
 #voxcpmDlg .msg { margin: 0 0 var(--space-4); }
