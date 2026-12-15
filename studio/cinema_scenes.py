@@ -570,12 +570,19 @@ def _build_parallax_layers(scene_name, rw, rh):
 
         return {"sky": sky, "far": far, "mid": mid, "ground": ground, "cabin": None, "y_h": y_h / float(rh)}
 
-    # Classic & new indoor rooms: leverage existing base rooms when available, or craft crisp indoor rooms
+    # Classic & new indoor rooms: preserve foreground room props (`fg`) so desks/tables frame actors with 2.5D depth
     if scene_name in ("living_room", "office", "cafe", "phone_call", "stage"):
-        base, _light, mid_f, _fg_f = _build_base_scene("cafe" if scene_name == "stage" else scene_name, rw, rh)
+        base, _light, mid_f, fg_f = _build_base_scene("cafe" if scene_name == "stage" else scene_name, rw, rh)
         sky = np.clip(base, 0, 255).astype(np.uint8)
         mid_u8 = np.clip(np.dstack([mid_f[:, :, :3], mid_f[:, :, 3:4] * 255.0]), 0, 255).astype(np.uint8)
-        return {"sky": sky, "far": far, "mid": mid_u8, "ground": ground, "cabin": None, "y_h": 0.68}
+        fg_u8 = np.clip(np.dstack([fg_f[:, :, :3], fg_f[:, :, 3:4] * 255.0]), 0, 255).astype(np.uint8)
+        if scene_name == "office":
+            # Add wall clock right + subtle skyline outside partition for richer office storytelling
+            cv2.circle(sky, (int(0.86 * rw), int(0.20 * rh)), max(12, int(34 * min(sx, sy))), (240, 242, 246), -1, cv2.LINE_AA)
+            cv2.circle(sky, (int(0.86 * rw), int(0.20 * rh)), max(12, int(34 * min(sx, sy))), (52, 58, 66), max(2, int(4 * min(sx, sy))), cv2.LINE_AA)
+            cv2.line(sky, (int(0.86 * rw), int(0.20 * rh)), (int(0.86 * rw), int(0.20 * rh - 20 * sy)), (42, 46, 54), max(2, int(3 * min(sx, sy))), cv2.LINE_AA)
+            cv2.line(sky, (int(0.86 * rw), int(0.20 * rh)), (int(0.86 * rw + 14 * sx), int(0.20 * rh + 6 * sy)), (210, 64, 64), max(2, int(2.5 * min(sx, sy))), cv2.LINE_AA)
+        return {"sky": sky, "far": far, "mid": mid_u8, "ground": ground, "fg": fg_u8, "cabin": None, "y_h": 0.68}
 
     if scene_name == "bedroom":
         sky = _make_sky_strip(rw, rh, (108, 92, 118), (82, 72, 92), stars=False, clouds=False)
@@ -607,9 +614,11 @@ def _build_parallax_layers(scene_name, rw, rh):
         _rect(mid, int(0.18 * rw), int(0.14 * rh), int(0.82 * rw), int(0.50 * rh), (58, 92, 52, 255))
         cv2.rectangle(mid, (int(0.18 * rw), int(0.14 * rh)), (int(0.82 * rw), int(0.50 * rh)), (74, 112, 154, 255), max(6, int(10 * m)))
         cv2.circle(mid, (int(0.90 * rw), int(0.20 * rh)), int(38 * m), (242, 244, 246, 255), -1, cv2.LINE_AA)
-        return {"sky": sky, "far": far, "mid": mid, "ground": ground, "cabin": None, "y_h": 0.68}
-
-    if scene_name == "hospital":
+        # Classroom front desk row in foreground depth plane
+        fg_cls = np.zeros((rh, rw, 4), np.uint8)
+        _rect(fg_cls, int(0.10 * rw), int(0.86 * rh), int(0.90 * rw), rh, (92, 68, 48, 255))
+        _rect(fg_cls, int(0.08 * rw), int(0.84 * rh), int(0.92 * rw), int(0.87 * rh), (128, 96, 68, 255))
+        return {"sky": sky, "far": far, "mid": mid, "ground": ground, "fg": fg_cls, "cabin": None, "y_h": 0.68}
         sky = _make_sky_strip(rw, rh, (230, 236, 230), (212, 224, 214), stars=False, clouds=False)
         D25.add_perspective_floor(sky, int(0.68 * rh), (204, 214, 210), (164, 176, 172), n_planks=10, sheen_cx=0.50)
         _rect(mid, int(0.08 * rw), int(0.10 * rh), int(0.24 * rw), int(0.72 * rh), (186, 214, 184, 255))
@@ -617,8 +626,6 @@ def _build_parallax_layers(scene_name, rw, rh):
         cv2.line(mid, (int(0.78 * rw), int(0.33 * rh)), (int(0.90 * rw), int(0.33 * rh)), (84, 232, 112, 255), max(2, int(3 * m)))
         _round_box(mid, int(0.26 * rw), int(0.56 * rh), int(0.74 * rw), int(0.75 * rh), int(10 * m), (235, 240, 244, 255))
         return {"sky": sky, "far": far, "mid": mid, "ground": ground, "cabin": None, "y_h": 0.68}
-
-    if scene_name == "courtroom":
         sky = _make_sky_strip(rw, rh, (72, 86, 116), (56, 68, 96), stars=False, clouds=False)
         D25.add_perspective_floor(sky, int(0.68 * rh), (72, 92, 132), (42, 56, 82), n_planks=12, sheen_cx=0.50)
         _rect(mid, int(0.22 * rw), int(0.50 * rh), int(0.78 * rw), int(0.74 * rh), (64, 92, 134, 255))
@@ -725,6 +732,13 @@ class ParallaxWorld:
             "vehicle": vehicle or "none",
         }
         return bg, info
+
+    def foreground_layer(self, t=0.0):
+        """Return uint8 BGRA indoor foreground props layer (desk, sofa table, cafe table) or None."""
+        fg = self.layers.get("fg")
+        if fg is not None and np.any(fg[:, :, 3]):
+            return fg
+        return None
 
     def draw_foreground_fx(self, frame, t, info):
         """Apply train cabin interior, weather rain streaks, and high-speed foreground blur."""

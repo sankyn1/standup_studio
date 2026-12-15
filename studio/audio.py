@@ -77,3 +77,46 @@ def envelope(x, fps, n_frames, speech_end_s):
     ref = env[: max(1, int(speech_end_s * fps))]
     p = np.percentile(ref, 95) if len(ref) else 1.0
     return np.clip(env / (p if p > 1e-6 else 1.0), 0, 1.3)
+
+
+def viseme_envelope(x, fps, n_frames, speech_end_s):
+    """Return `(env, hopen, envs, mouth_shape)` using frequency-band acoustic viseme approximation.
+
+    Note: `mouth_shape` (`[-1.0 .. +1.0]`) approximates rounded `'O'/'U'` vs wide `'E'/'I'/'S'` energy ratio
+    (F1 low band vs F2 high band) with explicit silence-floor snap so mouths close naturally during pauses.
+    This is acoustic band-ratio approximation, not forced phoneme alignment.
+    """
+    arr = np.asarray(x, dtype=np.float32).reshape(-1)
+    hop = max(1, 16000 // max(1, int(fps)))
+    env = np.zeros(n_frames, dtype=np.float32)
+    shape = np.zeros(n_frames, dtype=np.float32)
+    win = np.hanning(640).astype(np.float32)
+    freqs = np.fft.rfftfreq(640, d=1.0 / 16000.0)
+    f1_mask = (freqs >= 240.0) & (freqs <= 780.0)
+    f2_mask = (freqs >= 1650.0) & (freqs <= 4400.0)
+
+    for i in range(n_frames):
+        c = i * hop + hop // 2
+        seg = arr[max(0, c - 320):c + 320]
+        if len(seg) < 16:
+            continue
+        env[i] = float(np.sqrt(np.mean(seg ** 2)))
+        if len(seg) == 640:
+            spec = np.abs(np.fft.rfft(seg * win))
+            e_lo = float(np.mean(spec[f1_mask])) + 1e-6
+            e_hi = float(np.mean(spec[f2_mask])) + 1e-6
+            ratio = (e_hi / (e_lo + e_hi)) * 2.0 - 1.0  # negative = rounded F1 dominant, positive = wide F2/fricative
+            shape[i] = float(np.clip(ratio * 1.4, -1.0, 1.0))
+
+    ref = env[:max(1, int(speech_end_s * fps))]
+    p = float(np.percentile(ref, 95)) if len(ref) else 1.0
+    env = np.clip(env / (p if p > 1e-6 else 1.0), 0.0, 1.3)
+    # Snap true quiet noise frames firmly to 0.0 so mouth closes cleanly in pauses
+    quiet_gate = max(0.065, float(np.percentile(ref, 15)) * 1.15 if len(ref) else 0.065)
+    gated = np.where(env >= quiet_gate, (env - quiet_gate) / max(0.25, 0.80 - quiet_gate), 0.0)
+    hopen = np.clip(gated, 0.0, 1.0) ** 0.82
+    hopen = np.convolve(hopen, [0.22, 0.56, 0.22], mode="same")
+    hopen = np.where(env < quiet_gate * 0.9, 0.0, hopen)
+    envs = np.convolve(env, np.ones(7, dtype=np.float32) / 7.0, mode="same")
+    shape = np.convolve(shape, [0.25, 0.5, 0.25], mode="same")
+    return env, hopen, envs, np.clip(shape, -1.0, 1.0)

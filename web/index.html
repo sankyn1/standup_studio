@@ -689,7 +689,19 @@
         </div>
         <p class="msg" id="cinRenderMsg" role="alert" hidden></p>
 
+        <div class="cin-audit-box" id="cinAuditBox" hidden>
+          <div class="cin-audit-hdr">
+            <strong>Director Scene Audit</strong>
+            <span class="badge" id="cinAuditScore">—</span>
+          </div>
+          <p class="hint" id="cinAuditSummary"></p>
+          <ul class="cin-audit-checks" id="cinAuditChecks"></ul>
+          <ul class="cin-audit-issues" id="cinAuditIssues"></ul>
+          <button type="button" class="btn small ghost" id="cinBtnClean" hidden>Clean Script Formatting</button>
+        </div>
+
         <div class="actions">
+          <button type="button" class="btn ghost block" id="cinBtnAudit">Audit Scenes &amp; Script</button>
           <button type="button" class="btn primary block" id="cinBtnDraft">Render Fast 720p Draft (24fps)</button>
           <button type="button" class="btn ghost block" id="cinBtnFull">Render Master 1080p Cinema</button>
           <a class="btn good block" id="cinBtnDownload" hidden><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download Cinema movie</a>

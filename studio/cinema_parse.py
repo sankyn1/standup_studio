@@ -21,7 +21,7 @@ _CUE_RE = re.compile(
     re.IGNORECASE,
 )
 
-_VALID_CAMS = {"wide", "closeup", "twoshot", "ots_left", "ots_right", "pan_left", "pan_right", "tracking", "shake", "cut"}
+_VALID_CAMS = {"wide", "medium", "closeup", "reaction", "twoshot", "ots_left", "ots_right", "pan_left", "pan_right", "tracking", "shake", "cut"}
 _VALID_DIRS = {"left", "right"}
 _VALID_FACINGS = {"left", "right", "front"}
 _VALID_ANGLES = {"auto", "front", "three_quarter_left", "three_quarter_right", "3_4_left", "3_4_right", "side_left", "side_right", "back"}
@@ -44,10 +44,10 @@ _LOC_ALIAS = {
 }
 
 
-def get_ai_cinema_prompt(engine="all"):
-    """Return full AI Cinema Script Prompt tailored for audio engine + all built-in/custom BGs."""
+def get_ai_cinema_prompt(engine="all", cast_ids=None, aspect="16:9"):
+    """Return full AI Cinema Script Prompt tailored for audio engine, cast, aspect & backgrounds."""
     from .ai_prompts import build_cinema_prompt
-    return build_cinema_prompt(engine=engine)
+    return build_cinema_prompt(engine=engine, cast_ids=cast_ids, aspect=aspect)
 
 
 def _resolve_location(raw_loc):

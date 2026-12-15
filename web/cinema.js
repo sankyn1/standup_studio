@@ -54,6 +54,8 @@
     ["3/4", "[angle: three_quarter_right] "],
     ["Back/OTS", "[angle: back] "],
     ["Front", "[angle: front] "],
+    ["Medium", "[cam: medium] "],
+    ["Reaction", "[cam: reaction] "],
     ["Close-Up", "[cam: closeup] "],
     ["OTS Shot", "[cam: ots_right] "],
     ["Tracking", "[cam: tracking] "],
@@ -792,13 +794,56 @@
     $("cinBtnPrompt").addEventListener("click", async () => {
       try {
         const eng = $("cinPromptEngine")?.value || "en_kokoro";
-        const d = await api(`/api/cinema/prompt?engine=${encodeURIComponent(eng)}`);
+        const castParam = encodeURIComponent((cin.selected || []).join(","));
+        const aspectParam = encodeURIComponent($("cinAspect")?.value || "16:9");
+        const d = await api(`/api/cinema/prompt?engine=${encodeURIComponent(eng)}&cast=${castParam}&aspect=${aspectParam}`);
         await navigator.clipboard.writeText(d.prompt);
-        say("cinImportMsg", "Copied Cinema AI Script Prompt (matched to selected audio engine & all backgrounds)!", true);
+        say("cinImportMsg", "Copied Cinema AI Director Prompt (matched to cast, aspect, engine & backgrounds)!", true);
       } catch (e) {
         say("cinImportMsg", e.message);
       }
     });
+
+    async function runAudit() {
+      say("cinRenderMsg", "");
+      try {
+        const res = await api("/api/cinema/audit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(buildPayload(false)),
+        });
+        const box = $("cinAuditBox");
+        box.hidden = false;
+        const s = res.summary || {};
+        $("cinAuditScore").textContent = `${s.score ?? 100}/100`;
+        $("cinAuditSummary").textContent = `${s.critical || 0} critical · ${s.warning || 0} warning(s) · ${s.suggestion || 0} suggestion(s) · Est. ~${s.est_duration_s || 0}s`;
+        const chkList = $("cinAuditChecks");
+        chkList.replaceChildren();
+        (res.checks || []).forEach((c) => {
+          const li = el("li", { "data-st": c.status }, el("span", { textContent: c.name }), el("b", { textContent: c.status.toUpperCase() }));
+          li.title = c.detail || "";
+          chkList.append(li);
+        });
+        const issList = $("cinAuditIssues");
+        issList.replaceChildren();
+        (res.issues || []).forEach((it) => {
+          const li = el("li", { "data-sev": it.severity }, `[${it.severity.toUpperCase()}] ${it.message}${it.fix_hint ? " — " + it.fix_hint : ""}`);
+          issList.append(li);
+        });
+        const dirty = (res.cleaned_scenes || []).some((cln, idx) => cin.scenes[idx] && cln !== (cin.scenes[idx].script || "").trim());
+        $("cinBtnClean").hidden = !dirty;
+        $("cinBtnClean").onclick = () => {
+          (res.cleaned_scenes || []).forEach((cln, idx) => {
+            if (cin.scenes[idx] && cln) cin.scenes[idx].script = cln;
+          });
+          renderScenes();
+          runAudit();
+        };
+      } catch (e) {
+        say("cinRenderMsg", e.message);
+      }
+    }
+    $("cinBtnAudit")?.addEventListener("click", runAudit);
 
     $("cinBtnToggleBgStudio").addEventListener("click", () => {
       $("cinBgStudio").hidden = !$("cinBgStudio").hidden;

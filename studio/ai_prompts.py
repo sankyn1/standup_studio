@@ -279,8 +279,14 @@ Create 3 to 5 connected comedy scenes (25–40 dialogue turns total).
 TOPIC: [Write your episode topic here]"""
 
 
-def build_cinema_prompt(engine="en_kokoro"):
-    """Prompt tailored for Cinema V2 (#cinema) screen (parallax worlds, vehicles, angles & custom BGs)."""
+def build_cinema_prompt(engine="en_kokoro", cast_ids=None, aspect="16:9"):
+    """Prompt tailored for Cinema V2 (#cinema) screen — dynamic cast, expressions, SFX, camera & director plan."""
+    from .cinema_parse import _VALID_CAMS
+    from .cinema_rig import CINEMA_ACTIONS, CINEMA_ANGLES
+    from .config import load_tag_map
+    from . import sfx
+    from .vector_char import list_movie_characters, load_movie_character
+
     voices, rules, lang_label, (v1, v2) = _engine_voice_and_rules(engine)
     bgs = list_cinema_backgrounds()
     builtin_ids = [b["id"] for b in bgs if not b["custom"]]
@@ -290,15 +296,43 @@ def build_cinema_prompt(engine="en_kokoro"):
         if custom_entries else "\n  Custom Backgrounds: (none saved yet — emit BG_PROMPT if you invent a new location!)"
     )
 
+    # Dynamic cast profile list matching selected cast or all vector defaults
+    vec_ids = set(list_movie_characters())
+    chosen_ids = [cid.strip() for cid in (cast_ids or []) if cid and cid.strip()] or ["vikram", "meera", "kabir", "chintu"]
+    cast_lines = []
+    cast_names = []
+    for cid in chosen_ids:
+        if cid in vec_ids:
+            vs = load_movie_character(cid)
+            cast_names.append(vs["name"])
+            cast_lines.append(f"- {vs['name']}: Full-body 2D vector animated cast (supports walking, running, sitting, sleeping, driving, hand gestures & angles).")
+        else:
+            from .character import Character
+            try:
+                ch = Character(cid)
+                cast_names.append(ch.name)
+                cast_lines.append(f"- {ch.name}: Pre-rendered comedy cutout sprite (supports expressions & 2.5D camera framing; avoid walking/running/sleeping actions).")
+            except Exception:
+                continue
+    n0 = cast_names[0] if len(cast_names) > 0 else "Vikram"
+    n1 = cast_names[1] if len(cast_names) > 1 else "Meera"
+    aspect_norm = "9:16" if "9:16" in str(aspect or "") else "16:9"
+
+    valid_tags = ", ".join(f"[{k}]" for k in sorted(load_tag_map().keys()))
+    valid_actions = "|".join(CINEMA_ACTIONS)
+    valid_angles = "|".join(CINEMA_ANGLES)
+    valid_cams = "|".join(sorted(_VALID_CAMS))
+    valid_sfx = "|".join(sorted(sfx.CLIP_FILES.keys()))
+
     if engine in ("hi_kokoro", "hi_piper"):
         s_ex = (
-            "TITLE: सुबह की ट्रेन भागदौड़\n"
-            "ASPECT: 16:9\n"
+            f"TITLE: सुबह की ट्रेन भागदौड़\n"
+            f"ASPECT: {aspect_norm}\n"
             "SUBTITLES: cinema\n"
             "END: Subscribe @micd.own for Part 2!\n\n"
             "CAST:\n"
-            f"- Vikram | {v1} | normal\n"
-            f"- Meera | {v2} | normal\n\n"
+            f"- {n0} | {v1} | normal\n"
+            f"- {n1} | {v2} | normal\n\n"
             "=== SCENE 1: देर से नींद खुली ===\n"
             "LOCATION: bedroom\n"
             "MOTION: static\n"
@@ -307,8 +341,8 @@ def build_cinema_prompt(engine="en_kokoro"):
             "TRANSITION: fade_black\n"
             "BGM: quirky\n"
             "LAYOUT: stage\n"
-            "Vikram: [deadpan] [angle: side_right] [action: sleep] पाँच मिनट और सोने दो। आज कोई काम नहीं है।\n"
-            "Meera: [angry] [enter: left] [action: point] [sfx: door_slam] [cam: closeup] ग्यारह बज गए हैं और ट्रेन बीस मिनट में छूटने वाली है!\n\n"
+            f"{n0}: [deadpan] [angle: side_right] [action: sleep] [cam: wide] पाँच मिनट और सोने दो। आज कोई काम नहीं है।\n"
+            f"{n1}: [angry] [enter: left] [action: point] [sfx: door_slam] [cam: closeup] ग्यारह बज गए हैं और ट्रेन बीस मिनट में छूटने वाली है!\n\n"
             "=== SCENE 2: हाईवे पर ऑटो रेस ===\n"
             "LOCATION: highway_drive\n"
             "MOTION: drive_right\n"
@@ -317,18 +351,18 @@ def build_cinema_prompt(engine="en_kokoro"):
             "TRANSITION: whip_pan\n"
             "BGM: upbeat\n"
             "LAYOUT: stage\n"
-            "Vikram: [excited] [angle: side_right] [action: drive] [cam: wide] संभलकर बैठना, शॉर्टकट से अभी पहुँचते हैं!\n"
-            "Meera: [shock] [angle: side_right] [action: sit_talk] [cam: ots_right] यह शॉर्टकट नहीं, गलत लेन है!"
+            f"{n0}: [excited] [angle: side_right] [action: drive] [cam: medium] संभलकर बैठना, शॉर्टकट से अभी पहुँचते हैं!\n"
+            f"{n1}: [shock] [angle: side_right] [action: sit_talk] [cam: reaction] यह शॉर्टकट नहीं, गलत लेन है!"
         )
     elif engine == "voxcpm_multi":
         s_ex = (
             "TITLE: Midnight Auto Chase\n"
-            "ASPECT: 16:9\n"
+            f"ASPECT: {aspect_norm}\n"
             "SUBTITLES: cinema\n"
             "END: Subscribe @micd.own for Part 2!\n\n"
             "CAST:\n"
-            f"- Vikram | {v1} | normal\n"
-            f"- Meera | {v2} | normal\n\n"
+            f"- {n0} | {v1} | normal\n"
+            f"- {n1} | {v2} | normal\n\n"
             "=== SCENE 1: Bedroom Snooze ===\n"
             "LOCATION: bedroom\n"
             "MOTION: static\n"
@@ -337,8 +371,8 @@ def build_cinema_prompt(engine="en_kokoro"):
             "TRANSITION: fade_black\n"
             "BGM: quirky\n"
             "LAYOUT: stage\n"
-            "Vikram: [deadpan] [angle: side_right] [action: sleep] बस five minutes more... कोई early meeting नहीं है।\n"
-            "Meera: [angry] [enter: left] [action: point] [sfx: door_slam] [cam: closeup] It is eleven in the morning! जल्दी उठो!\n\n"
+            f"{n0}: [deadpan] [angle: side_right] [action: sleep] [cam: wide] बस five minutes more... कोई early meeting नहीं है।\n"
+            f"{n1}: [angry] [enter: left] [action: point] [sfx: door_slam] [cam: closeup] It is eleven in the morning! जल्दी उठो!\n\n"
             "=== SCENE 2: Highway Chase ===\n"
             "LOCATION: highway_drive\n"
             "MOTION: drive_right\n"
@@ -347,18 +381,18 @@ def build_cinema_prompt(engine="en_kokoro"):
             "TRANSITION: whip_pan\n"
             "BGM: upbeat\n"
             "LAYOUT: stage\n"
-            "Vikram: [excited] [angle: side_right] [action: drive] [cam: wide] Hold tight! मैं shortcut ले रहा हूँ!\n"
-            "Meera: [shock] [angle: side_right] [action: sit_talk] [cam: ots_right] अरे यार, Google Maps भी confused हो गया है!"
+            f"{n0}: [excited] [angle: side_right] [action: drive] [cam: medium] Hold tight! मैं shortcut ले रहा हूँ!\n"
+            f"{n1}: [shock] [angle: side_right] [action: sit_talk] [cam: reaction] अरे यार, Google Maps भी confused हो गया है!"
         )
     else:
         s_ex = (
             "TITLE: Midnight Delay Disaster\n"
-            "ASPECT: 16:9\n"
+            f"ASPECT: {aspect_norm}\n"
             "SUBTITLES: cinema\n"
             "END: Subscribe @micd.own for Part 2!\n\n"
             "CAST:\n"
-            f"- Vikram | {v1} | normal\n"
-            f"- Meera | {v2} | normal\n\n"
+            f"- {n0} | {v1} | normal\n"
+            f"- {n1} | {v2} | normal\n\n"
             "=== SCENE 1: Late Morning Wakeup ===\n"
             "LOCATION: bedroom\n"
             "MOTION: static\n"
@@ -368,8 +402,8 @@ def build_cinema_prompt(engine="en_kokoro"):
             "BGM: quirky\n"
             "LAYOUT: stage\n"
             "BG_PROMPT: Warm cluttered apartment bedroom with unmade bed, alarm clock, poster, empty 2D vector style, no people\n"
-            "Vikram: [confused] [angle: side_right] [action: sleep] Five more minutes... zero meetings on Tuesday.\n"
-            "Meera: [angry] [enter: left] [action: point] [sfx: door_slam] [cam: closeup] It is eleven in the morning and your boss is waiting!\n\n"
+            f"{n0}: [confused] [angle: side_right] [action: sleep] [cam: wide] Five more minutes... zero meetings on Tuesday.\n"
+            f"{n1}: [angry] [enter: left] [action: point] [sfx: door_slam] [cam: closeup] It is eleven in the morning and your boss is waiting!\n\n"
             "=== SCENE 2: Highway Chase ===\n"
             "LOCATION: highway_drive\n"
             "MOTION: drive_right\n"
@@ -378,51 +412,59 @@ def build_cinema_prompt(engine="en_kokoro"):
             "TRANSITION: whip_pan\n"
             "BGM: upbeat\n"
             "LAYOUT: stage\n"
-            "Vikram: [shock] [angle: side_right] [action: drive] [cam: wide] Hold on! Taking the express shortcut right now!\n"
-            "Meera: [deadpan] [angle: side_right] [action: sit_talk] [cam: ots_right] You are stuck behind a tractor in a school zone!"
+            f"{n0}: [shock] [angle: side_right] [action: drive] [cam: medium] Hold on! Taking the express shortcut right now!\n"
+            f"{n1}: [deadpan] [angle: side_right] [action: sit_talk] [cam: reaction] You are stuck behind a tractor in a school zone!"
         )
 
-    return f"""Write a hilarious, visually rich 2 to 4 minute multi-scene 2D animated movie script for Standup Studio Cinema V2.
+    return f"""ROLE: You are an award-winning animated comedy writer and animation film director creating a 2D/2.5D movie for Standup Studio Cinema V2 ({aspect_norm}).
 
-VECTOR MOVIE CAST (mic-free full-body 2D animated cast — use exact names):
-- Vikram: Sharp, sarcastic older-brother lead in charcoal blazer.
-- Meera: Quick-witted, expressive woman in maroon jacket.
-- Kabir: Young, hyped-up buddy in navy bomber hoodie.
-- Chintu: Deadpan, literal cartoon buddy who asks funny innocent questions.
+Do not write dialogue alone — direct the entire visual comedy step by step:
+1. Open with a strong hook and establish the conflict immediately.
+2. Build visual + verbal gags through distinct character personalities, escalating chaos, and a sharp comedic twist.
+3. Vary camera framing purposefully across every scene: establish with [cam: wide], converse in [cam: medium] or [cam: twoshot], push in with [cam: closeup] or [cam: reaction] on punchlines — NEVER keep one static shot the whole scene.
+4. Keep characters moving and reacting naturally; finish with a memorable punchline and subscriber outro.
+
+SELECTED CAST ON SCREEN (use exact names):
+{chr(10).join(cast_lines)}
 
 {voices}
 - Speed: slow | normal | fast
 
-AVAILABLE BACKGROUNDS (always reuse from this list first!):
+AVAILABLE BACKGROUNDS (always match Location -> Story context; reuse from this list first):
 - Built-in Locations: {", ".join(builtin_ids)}{custom_block}
 
 IF YOU NEED A NEW LOCATION NOT IN THE LIST:
 Pick the closest fallback ID for LOCATION AND add:
 BG_PROMPT: <detailed 2D flat-vector background prompt, 16:9 or 21:9 seamless panorama, empty scene with NO people or text>
 
-SCENE WORLD CONTROLS (add right under each === SCENE N: Title ===):
+SCENE WORLD CONTROLS (include under EVERY === SCENE N: Title ===):
 - LOCATION: <any ID above>
 - MOTION: static | walk_scroll | jog_scroll | run_scroll | sprint_scroll | drive_right | drive_left | train_right | train_left
 - VEHICLE: none | car_sedan | car_suv | auto_rickshaw | bike | bus | train_cabin
 - WEATHER: clear | rain | night | sunset
-- BG_SPEED: 1.0 (0.5 slow, 1.5 fast, 2.0 frantic)
+- BG_SPEED: 1.0 (0.5 slow, 1.5 fast)
 - TRANSITION: crossfade | fade_black | whip_pan | cut
 - BGM: quirky | upbeat | tense | emotional | none
 - LAYOUT: stage | cutaway
 
-INLINE ANIMATION, ANGLE, CAMERA & SFX CUES:
-- Facial expressions: [deadpan], [smug], [sarcastic], [teasing], [laugh], [excited], [shock], [angry], [confused], [shrug], [sad], [thinking]
-- Body & Camera Angles: [angle: front|three_quarter_left|three_quarter_right|side_left|side_right|back]
-- Realistic Actions: [action: walk|jog|run|sprint|sit|sit_talk|drive|ride_train|sleep|lie_awake|clap|wave|point|shrug|laugh_hard|facepalm|dance|jump|cross_arms|phone_hold|typing]
-- Camera Shots: [cam: wide|closeup|twoshot|ots_left|ots_right|pan_left|pan_right|tracking|shake]
-- Sound Effects: [sfx: phone_ring|ping|door_slam|vine_boom|record_scratch|crickets|whoosh|footsteps]
+ONLY USE THESE SUPPORTED TAGS & CUES (never invent unsupported tags or actions):
+- Expression tags: {valid_tags}
+- Pause tag: [pause]
+- Body & Camera Angles: [angle: {valid_angles}]
+- Vector Actions: [action: {valid_actions}]
+- Camera Shots: [cam: {valid_cams}]
+- Sound Effects: [sfx: {valid_sfx}]
 
 {rules}
+
+FINAL SELF-REVIEW BEFORE OUTPUTTING:
+- Separate scene metadata (`LOCATION:`, `MOTION:`, `VEHICLE:`, `TRANSITION:`), `<Speaker>:`, `[tags/cues]`, and spoken text cleanly.
+- Zero stage directions inside spoken words, zero invalid tags, zero duplicate consecutive lines, and crisp 1-2 sentence dialogue lines ready to auto-import.
 
 REQUIRED OUTPUT FORMAT (put everything inside ONE ```text code block, {lang_label}):
 ```text
 {s_ex}
 ```
 
-Create 3 to 5 funny connected movie scenes (around 25–40 turns) making full use of scrolling travel scenes (cars, trains, park jogging), sleeping/sitting/running poses, and angles!
+Create 3 to 5 connected comedy scenes (25–36 dialogue turns total).
 TOPIC: [Write your movie topic here]"""

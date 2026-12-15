@@ -9,7 +9,7 @@ from .vector_rig import blend_pose as _base_blend, pose_at as _base_pose_at
 CINEMA_ACTIONS = (
     "idle", "talk", "walk", "jog", "run", "sprint",
     "sit", "sit_talk", "drive", "ride_train", "sleep", "lie_awake",
-    "clap", "wave", "point", "shrug", "laugh_hard", "facepalm",
+    "clap", "wave", "point", "shrug", "thinking", "laugh_hard", "facepalm",
     "dance", "jump", "cross_arms", "phone_hold", "typing",
 )
 
@@ -179,6 +179,16 @@ def pose_at(action, t, e=0.0, facing=0.0, phase=0.0, angle="auto"):
             p["r_shldr"] = 76.0 * dir_s
             p["r_elbow"] = 34.0 * dir_s
             p["r_hand"] = "fist"
+
+    elif act == "thinking":
+        p["yaw"] = yaw_ang if angle != "auto" else (0.18 if facing >= 0 else -0.18)
+        p["head_deg"] = -7.0 + 1.8 * br
+        p["torso_deg"] = -2.0 + 0.8 * br
+        p["l_shldr"] = -14.0
+        p["l_elbow"] = 30.0
+        p["r_shldr"] = 24.0
+        p["r_elbow"] = -152.0
+        p["r_hand"] = "open"
 
     elif angle != "auto":
         p["yaw"] = yaw_ang
@@ -406,7 +416,7 @@ def _draw_torso(bgr, al, pelvis, shoulders_mid, sh_w, hip_w, torso_deg, outfit, 
     cv2.polylines(al, [pts], True, 255, iw, cv2.LINE_AA)
 
 
-def _draw_head_and_face(bgr, al, char_spec, neck, pose, expr, mouth_h, mouth_dh, blink_m, look_x, scale):
+def _draw_head_and_face(bgr, al, char_spec, neck, pose, expr, mouth_h, mouth_dh, blink_m, look_x, scale, mouth_w=0.0):
     pal = char_spec["palette"]
     props = char_spec["proportions"]
     hair_style = char_spec.get("hair_style", "short_fade")
@@ -563,12 +573,15 @@ def _draw_head_and_face(bgr, al, char_spec, neck, pose, expr, mouth_h, mouth_dh,
         p_r = rot_pt(mw, hry * 0.44 + curve * 0.3)
         cv2.polylines(bgr, [np.array([p_l, p_m, p_r], dtype=np.int32)], False, ink, max(2, int(3.1 * scale)), cv2.LINE_AA)
     else:
-        is_oh = (0.14 <= mouth_h < 0.42) and (mouth_dh < 0.05)
-        rx_m = max(4, int(round(mw * (0.50 if is_oh else 0.96))))
-        ry_m = max(4, int(round(mouth_h * 18.0 * scale)))
+        is_oh = (mouth_w < -0.18) or ((0.14 <= mouth_h < 0.42) and (mouth_dh < 0.05) and mouth_w <= 0.12)
+        is_wide = (mouth_w > 0.22) and not is_oh
+        w_mult = 0.50 if is_oh else (1.12 if is_wide else 0.96)
+        h_mult = 15.5 if is_wide else 18.0
+        rx_m = max(4, int(round(mw * w_mult)))
+        ry_m = max(4, int(round(mouth_h * h_mult * scale)))
         m_pos = (int(round(mcx)), int(round(mcy + ry_m * 0.22)))
         cv2.ellipse(bgr, m_pos, (rx_m, ry_m), -hdeg, 0, 360, (34, 24, 72), -1, cv2.LINE_AA)
-        if not is_oh and ry_m > 7 * scale:
+        if not is_oh and ry_m > 6 * scale:
             # Upper teeth arc + lower coral tongue
             cv2.ellipse(bgr, (int(round(mcx)), int(round(mcy - ry_m * 0.08))), (int(rx_m * 0.78), max(2, int(ry_m * 0.34))), -hdeg, 0, 180, (248, 248, 250), -1, cv2.LINE_AA)
             cv2.ellipse(bgr, (int(round(mcx)), int(round(mcy + ry_m * 0.62))), (int(rx_m * 0.56), max(2, int(ry_m * 0.36))), -hdeg, 180, 360, (108, 108, 224), -1, cv2.LINE_AA)
@@ -630,7 +643,7 @@ def _draw_head_and_face(bgr, al, char_spec, neck, pose, expr, mouth_h, mouth_dh,
 
 def render_cinema_actor(char_spec, canvas_w, canvas_h, cx, ground_y, target_h, pose,
                         expr="deadpan", mouth_h=0.0, mouth_dh=0.0, blink_m=0.0, look_x=0.0, dim=1.0,
-                        t=0.0, show_chair=True, inside_vehicle=False):
+                        t=0.0, show_chair=True, inside_vehicle=False, mouth_w=0.0):
     """Render an ultra-crisp 2x supersampled cel-shaded 2D vector actor onto `(canvas_h, canvas_w, 4)`."""
     SS = 2  # 2x vector oversampling -> silky Lanczos/area anti-aliasing!
     bw = min(canvas_w, max(64, int(round(target_h * 1.55))))
@@ -736,7 +749,7 @@ def render_cinema_actor(char_spec, canvas_w, canvas_h, cx, ground_y, target_h, p
         draw_leg(hp_l, pose["l_thigh"], pose["l_knee"], foot_dir if abs(yaw) > 0.25 else -1.0, is_far=False)
 
     _draw_torso(bgr, al, pelvis, (nx, ny), sh_w, hip_w, t_deg, char_spec.get("outfit", "blazer_tee"), pal, scale, iw, back_view=back_view, yaw=yaw)
-    _draw_head_and_face(bgr, al, char_spec, (nx, ny), pose, expr, mouth_h, mouth_dh, blink_m, look_x, scale)
+    _draw_head_and_face(bgr, al, char_spec, (nx, ny), pose, expr, mouth_h, mouth_dh, blink_m, look_x, scale, mouth_w=mouth_w)
 
     if far_left:
         draw_arm(sh_r, pose["r_shldr"], pose["r_elbow"], pose["r_hand"], is_far=False)

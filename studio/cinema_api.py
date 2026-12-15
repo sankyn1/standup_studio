@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
 from . import cinema as CIN
+from . import cinema_audit as CA
 from . import cinema_rig as CR
 from . import cinema_scenes as CS
 from .character import Character, list_characters
@@ -153,8 +154,13 @@ def make_cinema_router(jobs, render_lock, speak_lock, default_workers_fn):
         return Response(content=buf.tobytes(), media_type="image/jpeg")
 
     @router.get("/api/cinema/prompt")
-    def cinema_prompt(engine: str = "all"):
-        return {"prompt": get_ai_cinema_prompt(engine=engine)}
+    def cinema_prompt(engine: str = "all", cast: str = "", aspect: str = "16:9"):
+        cast_ids = [c.strip() for c in cast.split(",") if c.strip()] if cast else None
+        return {"prompt": get_ai_cinema_prompt(engine=engine, cast_ids=cast_ids, aspect=aspect)}
+
+    @router.post("/api/cinema/audit")
+    def cinema_audit(proj: CinemaProjectModel):
+        return CA.audit_cinema_project(proj.model_dump())
 
     @router.post("/api/cinema/import")
     def cinema_import(req: CinemaImportReq):
@@ -273,6 +279,10 @@ def make_cinema_router(jobs, render_lock, speak_lock, default_workers_fn):
                 raise HTTPException(400, f"Unknown character '{c.char}'.")
         if not any((s.script or "").strip() for s in proj.scenes):
             raise HTTPException(400, "Add dialogue text to at least one scene.")
+        report = CA.audit_cinema_project(proj.model_dump())
+        crits = [it["message"] for it in report["issues"] if it["severity"] == "critical"]
+        if crits:
+            raise HTTPException(400, f"Director Audit found critical issue(s): {'; '.join(crits[:2])}")
         proj_dict = CIN.save_cinema_project(proj.model_dump())
         stem = re.sub(r"[^A-Za-z0-9._-]+", "_", proj.title)[:40].strip("._") or "cinema"
         job_id = uuid.uuid4().hex

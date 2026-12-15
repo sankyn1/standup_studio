@@ -1,0 +1,189 @@
+"""Tests for Cinema V2 Director improvements: viseme lip-sync, foreground props, shots, prompt & scene audit."""
+import math
+import os
+import shutil
+import tempfile
+import unittest
+
+import cv2
+import numpy as np
+from fastapi.testclient import TestClient
+
+import app as web_app
+from studio import audio as A
+from studio import cinema as CIN
+from studio import cinema_audit as CA
+from studio import cinema_parse as CP
+from studio import cinema_render as CRD
+from studio import cinema_rig as CR
+from studio import cinema_scenes as CS
+from studio.vector_char import load_movie_character
+
+
+class CinemaDirectorTests(unittest.TestCase):
+    def test_viseme_envelope_closes_on_silence_and_separates_f1_f2(self):
+        sr, fps, dur = 16000, 30, 1.5
+        t = np.linspace(0, dur, int(sr * dur), endpoint=False)
+        x = np.zeros_like(t, dtype=np.float32)
+        # First 0.5s: low F1 vowel-like tone (400 Hz -> rounded)
+        m1 = (t >= 0.05) & (t <= 0.45)
+        x[m1] = 0.45 * np.sin(2 * math.pi * 400.0 * t[m1])
+        # Middle 0.4s: silence (must snap shut!)
+        # Last 0.5s: high F2 fricative/wide tone (2800 Hz -> wide)
+        m2 = (t >= 0.95) & (t <= 1.35)
+        x[m2] = 0.45 * np.sin(2 * math.pi * 2800.0 * t[m2])
+
+        env, hopen, _envs, shape = A.viseme_envelope(x, fps, int(round(dur * fps)), dur)
+        # Middle silence region (frame 16..26) should close cleanly
+        self.assertLess(float(np.max(hopen[17:25])), 0.05)
+        # Rounded F1 region < -0.15, wide F2 region > +0.15
+        self.assertLess(float(np.mean(shape[4:11])), -0.15)
+        self.assertGreater(float(np.mean(shape[31:38])), 0.15)
+
+    def test_indoor_foreground_props_and_viseme_mouth_shapes(self):
+        for loc in ("office", "living_room", "cafe", "classroom"):
+            w = CS.ParallaxWorld(loc, 640, 360)
+            fg = w.foreground_layer(0.0)
+            self.assertIsNotNone(fg, f"Expected foreground props layer for {loc}")
+            self.assertGreater(int(np.sum(fg[:, :, 3] > 20)), 2000)
+
+        vikram = load_movie_character("vikram")
+        pose = CR.pose_at("thinking", 0.3, e=0.4, facing=0.2, angle="three_quarter_right")
+        img_oh = CR.render_cinema_actor(vikram, 320, 360, 160, 310, 240, pose, expr="thinking", mouth_h=0.35, mouth_w=-0.5)
+        img_wi = CR.render_cinema_actor(vikram, 320, 360, 160, 310, 240, pose, expr="thinking", mouth_h=0.35, mouth_w=0.6)
+        self.assertGreater(float(np.abs(img_oh[..., :3] - img_wi[..., :3]).mean()), 0.02)
+
+    def test_cinema_audit_catches_critical_warnings_and_suggestions(self):
+        proj = {
+            "id": "audit_test",
+            "title": "Audit Sample",
+            "aspect": "9:16",
+            "cinema_cam": False,
+            "cast": [
+                {"char": "vikram", "voice": "kokoro:am_adam", "speed": "normal", "vector": True, "voice_mode": "auto"},
+                {"char": "mic_bhai", "voice": "kokoro:hm_omega", "speed": "normal", "vector": False, "voice_mode": "auto"},
+                {"char": "meera", "voice": "kokoro:af_heart", "speed": "normal", "vector": True, "voice_mode": "auto"},
+            ],
+            "scenes": [
+                {
+                    "name": "Bad Office",
+                    "location": "office",
+                    "motion": "static",
+                    "vehicle": "car_sedan",
+                    "transition": "crossfade",
+                    "script": "Vikram: [unknown_expr] [cam: drone_shot] [action: fly_away] [sfx: laser_gun] Line one.\nStranger: Unmatched speaker!",
+                },
+                {
+                    "name": "Missing Custom BG",
+                    "location": "custom:nonexistent_bg_xyz",
+                    "motion": "static",
+                    "vehicle": "none",
+                    "transition": "crossfade",
+                    "script": "",
+                },
+            ],
+        }
+        rep = CA.audit_cinema_project(proj)
+        self.assertGreaterEqual(rep["summary"]["critical"], 2)
+        self.assertGreaterEqual(rep["summary"]["warning"], 5)
+        self.assertEqual(len(rep["checks"]), 12)
+        self.assertFalse(rep["summary"]["passed"])
+        cats = {it["category"] for it in rep["issues"]}
+        self.assertIn("background", cats)
+        self.assertIn("camera_composition", cats)
+        self.assertIn("character_movement", cats)
+        self.assertIn("dialogue_mapping", cats)
+
+    def test_dynamic_director_prompt_and_audit_endpoints(self):
+        client = TestClient(web_app.app)
+        rp = client.get("/api/cinema/prompt", params={"engine": "hi_kokoro", "cast": "vikram,meera", "aspect": "9:16"})
+        self.assertEqual(rp.status_code, 200)
+        prompt = rp.json()["prompt"]
+        self.assertIn("9:16", prompt)
+        self.assertIn("Vikram", prompt)
+        self.assertIn("[cam:", prompt)
+        self.assertIn("reaction", prompt)
+        self.assertIn("PURE DEVANAGARI", prompt)
+
+        valid_proj = {
+            "id": "good_ep",
+            "title": "Good Office Episode",
+            "aspect": "16:9",
+            "cast": [
+                {"char": "vikram", "voice": "kokoro:am_adam", "speed": "normal", "vector": True},
+                {"char": "meera", "voice": "kokoro:af_heart", "speed": "normal", "vector": True},
+            ],
+            "scenes": [
+                {
+                    "name": "Office Hook",
+                    "location": "office",
+                    "motion": "static",
+                    "vehicle": "none",
+                    "transition": "whip_pan",
+                    "script": (
+                        "Vikram: [smug] [cam: wide] Nobody finishes work before five in this office.\n"
+                        "Meera: [shock] [cam: closeup] Look behind you, the boss already left at three!\n"
+                        "Vikram: [confused] [cam: medium] Wait, what?\n"
+                        "Meera: [laugh] [cam: reaction] Check your calendar!"
+                    ),
+                }
+            ],
+        }
+        ra = client.post("/api/cinema/audit", json=valid_proj)
+        self.assertEqual(ra.status_code, 200)
+        data = ra.json()
+        self.assertTrue(data["summary"]["passed"])
+        self.assertEqual(data["summary"]["critical"], 0)
+        self.assertGreaterEqual(data["summary"]["score"], 90)
+
+    def test_end_to_end_director_render_and_frame_inspection(self):
+        tmp = tempfile.mkdtemp(prefix="cin_dir_e2e_")
+        try:
+            proj = {
+                "id": "dir_e2e",
+                "title": "Director Audit E2E",
+                "aspect": "16:9",
+                "draft": True,
+                "workers": 1,
+                "cinema_cam": True,
+                "cast": [
+                    {"char": "vikram", "voice": "kokoro:am_adam", "speed": "normal", "vector": True, "voice_mode": "auto"},
+                    {"char": "meera", "voice": "kokoro:af_heart", "speed": "normal", "vector": True, "voice_mode": "auto"},
+                ],
+                "scenes": [
+                    {
+                        "name": "Office Intro",
+                        "location": "office",
+                        "motion": "static",
+                        "vehicle": "none",
+                        "transition": "whip_pan",
+                        "bgm": "quirky",
+                        "script": (
+                            "Vikram: [thinking] [cam: wide] Let us test office desk depth!\n"
+                            "Meera: [laugh] [cam: reaction] The laptop and coffee mug are in front!"
+                        ),
+                    }
+                ],
+            }
+            out_mp4 = os.path.join(tmp, "director_e2e.mp4")
+            CIN.render_cinema_movie(proj, out_mp4, draft=True, workers=1, cache_dir=os.path.join(tmp, "cache"))
+            self.assertTrue(os.path.isfile(out_mp4))
+            self.assertGreater(os.path.getsize(out_mp4), 25_000)
+
+            # Inspect decoded video frame cleanly with OpenCV
+            cap = cv2.VideoCapture(out_mp4)
+            ok, frame = cap.read()
+            cap.release()
+            self.assertTrue(ok)
+            self.assertEqual(frame.shape[0], 720)
+            self.assertEqual(frame.shape[1], 1280)
+            cv2.imwrite(
+                r"C:\Users\MTPC-384\.gemini\antigravity\brain\49439c88-300c-45ea-8b9c-12ac5bcd308b\scratch\director_e2e_frame.png",
+                frame,
+            )
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -110,6 +110,7 @@ class CinemaRenderer:
 
         d = np.load(spec["env_path"])
         self.env, self.hopen, self.envs = d["env"], d["hopen"], d["envs"]
+        self.mshape = d["mshape"] if "mshape" in d else np.zeros_like(self.hopen)
 
         cd = spec["caps_dir"]
         self.caps = []
@@ -221,14 +222,25 @@ class CinemaRenderer:
         ts, te = self.times[idx]
         if not kind:
             expr = self.exprs[idx]
-            if idx == 0 and (t - ts) < 1.0:
+            if idx == 0 and (t - ts) < 1.1:
                 kind = "wide"
-            elif expr in ("shocked", "angry", "point", "laughing"):
+            elif expr in ("shocked", "angry", "laughing"):
                 kind = "closeup"
+            elif expr in ("confused", "thinking", "point", "smug"):
+                kind = "medium" if (idx % 2 == 0) else "twoshot"
             else:
-                kind = "twoshot"
+                kind = "twoshot" if (idx % 3 != 2) else "medium"
         if kind == "wide":
             return 1.0, self.W * 0.5, self.H * 0.45, kind
+        if kind == "medium":
+            return 1.16, _clamp(a.cx, 0.20 * self.W, 0.80 * self.W), a.base_ground_y - a.target_h * 0.58, kind
+        if kind == "reaction":
+            reacts = self.reactions[idx] if idx < len(self.reactions) else {}
+            r_id = next((c for c in self.actor_order if c != spk_id and reacts.get(c)), None)
+            if r_id is None:
+                r_id = next((c for c in self.actor_order if c != spk_id), spk_id)
+            ra = self.actors[r_id]
+            return 1.24, _clamp(ra.cx, 0.16 * self.W, 0.84 * self.W), ra.base_ground_y - ra.target_h * 0.65, kind
         if kind in ("closeup", "cut", "ots_left", "ots_right"):
             z = 1.32 if kind == "closeup" else (1.28 if kind.startswith("ots") else 1.22)
             ox = -0.06 * self.W if kind == "ots_left" else (0.06 * self.W if kind == "ots_right" else 0.0)
@@ -403,12 +415,25 @@ class CinemaRenderer:
                 elif w_mot in ("walk_scroll", "walk_left"):
                     cur_act = "walk"
                 elif is_spk and talking:
-                    cur_act = {"laughing": "laugh_hard", "shrug": "shrug", "point": "point"}.get(ex, "talk")
+                    cur_act = {
+                        "laughing": "laugh_hard",
+                        "shrug": "shrug",
+                        "confused": "shrug",
+                        "point": "point",
+                        "angry": "point",
+                        "thinking": "thinking",
+                    }.get(ex, "talk")
                 else:
-                    cur_act = "idle"
+                    cur_act = {
+                        "laughing": "laugh_hard",
+                        "confused": "shrug",
+                        "thinking": "thinking",
+                        "angry": "cross_arms",
+                    }.get(ex, "idle")
 
             mh = float(self.hopen[min(fi, len(self.hopen) - 1)]) if (is_spk and talking) else 0.0
             mdh = mh - float(self.hopen[max(0, fi - 2)]) if (is_spk and talking) else 0.0
+            mw_shape = float(self.mshape[min(fi, len(self.mshape) - 1)]) if (is_spk and talking) else 0.0
             pose = CR.pose_at(cur_act, t, e=float(self.env[min(fi, len(self.env) - 1)]) if (is_spk and talking) else 0.0,
                               facing=fac, phase=a.phase, angle=ang)
             if is_spk and prev_idx != idx and (t - cs) < 0.24:
@@ -429,16 +454,24 @@ class CinemaRenderer:
                 expr=ex, mouth_h=mh, mouth_dh=mdh, blink_m=_clamp(blink, 0.0, 1.0),
                 look_x=0.35 * fac if abs(fac) > 0.1 else 0.0, dim=dim, t=t,
                 show_chair=(not in_car and not in_train), inside_vehicle=(in_car or in_train),
+                mouth_w=mw_shape,
             )
             _accum_actor(layer)
 
-        # Apply 1.0x camera warp onto shadows + actors + vehicle front, keeping sky parallax separated!
+        fg_prop = world.foreground_layer(t) if (not in_car and not in_train) else None
+        # Apply 1.0x camera warp onto shadows + actors + vehicle front, plus 1.14x depth warp onto foreground room props!
         if do_cam_warp:
             M_1x, _ = D25.perspective_plane_matrix(self.W, self.H, fx, fy, z, depth=1.0)
             shadow_att = cv2.warpAffine(shadow_att, M_1x, (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=(1.0, 1.0, 1.0))
             actors_layer = cv2.warpAffine(actors_layer, M_1x, (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=(0, 0, 0, 0))
             frame = np.clip(frame.astype(np.float32) * shadow_att, 0, 255).astype(np.uint8)
             _overlay_rgba_f32(frame, actors_layer)
+            if fg_prop is not None:
+                fg_f = fg_prop.astype(np.float32)
+                fg_f[:, :, 3] /= 255.0
+                M_fg, _ = D25.perspective_plane_matrix(self.W, self.H, fx, fy, z, depth=1.14)
+                fg_w = cv2.warpAffine(fg_f, M_fg, (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=(0, 0, 0, 0))
+                _overlay_rgba_f32(frame, fg_w)
             if has_veh:
                 vf = CS.draw_vehicle_layer(np.zeros((self.H, self.W, 3), np.uint8), self.W, self.H, veh, winfo, layer="front")
                 vf_mask = (np.max(vf, axis=2, keepdims=True) > 0).astype(np.float32)
@@ -448,6 +481,10 @@ class CinemaRenderer:
         else:
             frame = np.clip(frame.astype(np.float32) * shadow_att, 0, 255).astype(np.uint8)
             _overlay_rgba_f32(frame, actors_layer)
+            if fg_prop is not None:
+                fg_f = fg_prop.astype(np.float32)
+                fg_f[:, :, 3] /= 255.0
+                _overlay_rgba_f32(frame, fg_f)
             if has_veh:
                 frame = CS.draw_vehicle_layer(frame, self.W, self.H, veh, winfo, layer="front")
 
@@ -526,12 +563,9 @@ def render_cinema_video(
         dur = len(x) / 16000.0
         total = dur + tail
         n_frames_total = int(round(total * fps))
-        env = A.envelope(x, fps, n_frames_total + 6, dur)
-        hopen = np.clip((env - 0.05) / 0.75, 0, 1) ** 0.85
-        hopen = np.convolve(hopen, [0.25, 0.5, 0.25], mode="same")
-        envs = np.convolve(env, np.ones(7) / 7, mode="same")
+        env, hopen, envs, mshape = A.viseme_envelope(x, fps, n_frames_total + 6, dur)
         env_path = os.path.join(tmp, "env.npz")
-        np.savez(env_path, env=env, hopen=hopen, envs=envs)
+        np.savez(env_path, env=env, hopen=hopen, envs=envs, mshape=mshape)
 
         sfx_cues = []
         bgm_segs = []
