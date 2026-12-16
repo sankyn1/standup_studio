@@ -187,12 +187,22 @@ class CinemaRenderer:
         self.mshape = d["mshape"] if "mshape" in d else np.zeros_like(self.hopen)
 
         cd = spec["caps_dir"]
+        chunk_texts = spec.get("chunk_texts") or []
         self.caps = []
-        for i in range(spec["n_chunks"]):
-            arr = np.array(Image.open(os.path.join(cd, f"c{i}.png")).convert("RGBA"))
+        self.word_caps = []
+        def _scale_cap(arr):
             if abs(self.res_scale - 1.0) > 0.02:
-                arr = cv2.resize(arr, (max(1, int(arr.shape[1] * self.res_scale)), max(1, int(arr.shape[0] * self.res_scale))), interpolation=cv2.INTER_AREA)
-            self.caps.append(arr)
+                return cv2.resize(arr, (max(1, int(arr.shape[1] * self.res_scale)), max(1, int(arr.shape[0] * self.res_scale))), interpolation=cv2.INTER_AREA)
+            return arr
+        for i in range(spec["n_chunks"]):
+            base_arr = self._load_opt(cd, f"c{i}", self.res_scale)
+            if base_arr is None:
+                base_arr = np.zeros((1, 1, 4), dtype=np.uint8)
+            self.caps.append(base_arr)
+            if i < len(chunk_texts):
+                self.word_caps.append(C.load_word_variants(cd, i, chunk_texts[i], float(self.times[i][0]), float(self.times[i][1]), scale_fn=_scale_cap))
+            else:
+                self.word_caps.append([])
 
         self.endc = self._load_opt(cd, "end", self.res_scale)
         self.wm = self._load_opt(cd, "watermark", (0.78 if self.H >= self.W else 0.88) * self.res_scale)
@@ -564,10 +574,15 @@ class CinemaRenderer:
         # World foreground fx (train window frame / rain streaks / speed lines)
         frame = world.draw_foreground_fx(frame, t, winfo)
 
-        # Captions, end card, watermark
+        # Captions (word-by-word pop + 9:16 Reels/Shorts safe zone), end card, watermark
         if talking and idx < len(self.caps):
             cap = self.caps[idx]
-            cy = int(0.84 * self.H) if self.W > self.H else int(0.81 * self.H)
+            if idx < len(self.word_caps) and self.word_caps[idx]:
+                for we, w_arr in self.word_caps[idx]:
+                    cap = w_arr
+                    if t <= we:
+                        break
+            cy = int(0.85 * self.H) if self.W > self.H else int(0.73 * self.H)
             cx0 = (self.W - cap.shape[1]) // 2
             _overlay_u8_rgba(frame, cap, cx0, cy - cap.shape[0] // 2)
 
@@ -575,15 +590,16 @@ class CinemaRenderer:
             _overlay_u8_rgba(frame, self.endc, (self.W - self.endc.shape[1]) // 2, int(0.45 * self.H))
 
         if self.wm is not None:
-            m = int(round(36 * self.res_scale))
+            m_x = int(round(36 * self.res_scale))
+            m_y = int(round((72 if self.H > self.W else 36) * self.res_scale))
             wh, ww = self.wm.shape[:2]
             pos = {
-                "top-left": (m, m),
-                "top-right": (self.W - ww - m, m),
-                "center-top": ((self.W - ww) // 2, m),
-                "bottom-left": (m, self.H - wh - m),
-                "bottom-right": (self.W - ww - m, self.H - wh - m),
-            }.get(self.wm_pos, (self.W - ww - m, m))
+                "top-left": (m_x, m_y),
+                "top-right": (self.W - ww - m_x, m_y),
+                "center-top": ((self.W - ww) // 2, m_y),
+                "bottom-left": (m_x, self.H - wh - m_y),
+                "bottom-right": (self.W - ww - m_x, self.H - wh - m_y),
+            }.get(self.wm_pos, (self.W - ww - m_x, m_y))
             _overlay_u8_rgba(frame, self.wm, pos[0], pos[1], op=self.wm_op)
 
         return frame
@@ -623,6 +639,7 @@ def render_cinema_video(
     cinema_cam=True, face_each_other=True, tail=0.5, end_text="",
     watermark_on=True, watermark_name="Mic Down", watermark_handle="@micd.own",
     watermark_pos="top-right", watermark_opacity=0.78,
+    auto_sfx=True, scene_transition=None, is_first_scene=True,
     workers=None, progress=None,
 ):
     """Render a Cinema V2 scene video clip with parallax scrolling, vehicles, multi-angle cast & foley."""
@@ -656,6 +673,14 @@ def render_cinema_video(
                     bgm_segs[-1][1] = float(t1)
                 else:
                     bgm_segs.append([float(t0), float(t1), cur_bgm])
+        if auto_sfx and sfx_volume > 0:
+            sfx_cues.extend(
+                sfx.plan_retention_sfx(
+                    chunks, timing, dur,
+                    scene_transition=scene_transition,
+                    is_first_scene=is_first_scene,
+                )
+            )
         if bgm_segs and tail > 0:
             bgm_segs[-1][1] = float(total)
 
@@ -687,6 +712,7 @@ def render_cinema_video(
             "width": rw, "height": rh, "fps": fps,
             "dur": dur, "total": total, "env_path": env_path, "caps_dir": caps_dir,
             "n_chunks": len(chunks), "timing": timing,
+            "chunk_texts": [c["text"] for c in chunks],
             "exprs": [c["expr"] for c in chunks],
             "speakers": [c["speaker"] for c in chunks],
             "reactions": [c.get("reactions", {}) for c in chunks],

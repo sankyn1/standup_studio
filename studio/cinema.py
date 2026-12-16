@@ -334,6 +334,7 @@ def render_cinema_movie(project, out_path, *, draft=False, workers=None, progres
     subtitle_style = project.get("subtitle_style", "cinema")
     cinema_cam = bool(project.get("cinema_cam", True))
     face_each_other = bool(project.get("face_each_other", True))
+    auto_sfx = bool(project.get("auto_sfx", True))
     wm_on = bool(project.get("watermark_on", True))
     wm_name = project.get("watermark_name", "Mic Down")
     wm_handle = project.get("watermark_handle", "@micd.own")
@@ -344,6 +345,7 @@ def render_cinema_movie(project, out_path, *, draft=False, workers=None, progres
         "cast": [{"char": c["char"], "voice": c["voice"], "speed": c.get("speed", "normal"), "voice_mode": c.get("voice_mode", "auto")} for c in cast_cfg],
         "aspect": aspect, "quality": quality, "fps": fps,
         "subtitle_style": subtitle_style, "cinema_cam": cinema_cam, "face_each_other": face_each_other,
+        "auto_sfx": auto_sfx,
         "wm": (wm_on, wm_name, wm_handle, wm_pos, wm_op),
     }
 
@@ -380,6 +382,8 @@ def render_cinema_movie(project, out_path, *, draft=False, workers=None, progres
                     "location": location, "motion": world_motion, "vehicle": vehicle,
                     "weather": weather, "bg_speed": bg_speed, "bgm": bgm,
                     "layout": sc.get("layout", "stage"),
+                    "transition": sc.get("transition", "crossfade"),
+                    "is_first_scene": idx == 0,
                     "bgm_volume": sc.get("bgm_volume", 0.22),
                     "sfx_volume": sc.get("sfx_volume", 0.45),
                 },
@@ -409,6 +413,9 @@ def render_cinema_movie(project, out_path, *, draft=False, workers=None, progres
                 tail=tail, end_text=end_text,
                 watermark_on=wm_on, watermark_name=wm_name, watermark_handle=wm_handle,
                 watermark_pos=wm_pos, watermark_opacity=wm_op,
+                auto_sfx=auto_sfx,
+                scene_transition=sc.get("transition") or "crossfade",
+                is_first_scene=(idx == 0),
                 workers=workers, progress=_sc_prog,
             )
             scene_mp4s.append(cached_mp4)

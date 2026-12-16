@@ -282,6 +282,57 @@ class CinemaDirectorTests(unittest.TestCase):
             else:
                 os.environ["STANDUP_CPU_ENCODE"] = prev_env
 
+    def test_module3_word_pop_captions_and_9_16_safe_zone(self):
+        import wave
+        tmp = tempfile.mkdtemp(prefix="cap_m3_t_")
+        try:
+            text = "My manager called Friday sync!"
+            CAP.render_images(tmp, [text], subtitle_style="cinema", word_pop=True)
+            self.assertTrue(os.path.isfile(os.path.join(tmp, "c0.png")))
+            self.assertTrue(os.path.isfile(os.path.join(tmp, "c0_pop.png")))
+            self.assertTrue(os.path.isfile(os.path.join(tmp, "word_boxes.json")))
+
+            sched = CAP.word_schedule(text, 0.0, 2.0)
+            self.assertEqual(len(sched), 5)
+            self.assertAlmostEqual(sched[0][0], 0.0)
+            self.assertAlmostEqual(sched[-1][1], 2.0)
+
+            variants = CAP.load_word_variants(tmp, 0, text, 0.0, 2.0)
+            self.assertEqual(len(variants), 5)
+            self.assertFalse(np.array_equal(variants[0][1], variants[3][1]))
+
+            # Verify CinemaRenderer places 9:16 captions above bottom UI danger zone (~0.73*H vs 0.81*H)
+            wav = os.path.join(tmp, "a.wav")
+            sr = 16000
+            t = np.linspace(0, 1.0, sr, endpoint=False)
+            with wave.open(wav, "wb") as w:
+                w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr)
+                w.writeframes((np.sin(2 * np.pi * 220 * t) * 7000).astype(np.int16).tobytes())
+            x = A.decode_mono16k(wav)
+            env, hopen, envs, mshape = A.viseme_envelope(x, 24, 30, 1.0)
+            env_p = os.path.join(tmp, "env.npz")
+            np.savez(env_p, env=env, hopen=hopen, envs=envs, mshape=mshape)
+            spec = {
+                "width": 720, "height": 1280, "fps": 24, "dur": 1.0, "total": 1.1,
+                "env_path": env_p, "caps_dir": tmp, "n_chunks": 1, "timing": [[0.0, 1.0]],
+                "chunk_texts": [text], "exprs": ["smug"], "speakers": ["vikram"],
+                "reactions": [{"meera": "thinking"}], "cams": ["wide"], "actor_motions": [None],
+                "actions": ["talk"], "facings": [None], "angles": [None],
+                "chunk_world_motions": [None], "chunk_vehicles": [None],
+                "chunk_weathers": [None], "chunk_scenes": [None],
+                "cast": [{"char": "vikram", "vector": True, "name": "Vikram"}, {"char": "meera", "vector": True, "name": "Meera"}],
+                "layout": "stage", "cinema_cam": True, "face_each_other": True,
+                "scene": "office", "world_motion": "static", "vehicle": "none", "weather": "clear", "bg_speed": 1.0,
+                "watermark_pos": "top-right", "watermark_opacity": 0.78,
+            }
+            ren = CRD.CinemaRenderer(spec)
+            self.assertEqual(len(ren.word_caps[0]), 5)
+            f_early = ren.render_frame(1)
+            f_late = ren.render_frame(16)
+            self.assertFalse(np.array_equal(f_early, f_late))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()

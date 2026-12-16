@@ -95,6 +95,12 @@ class Renderer:
         self.wm_pos = spec.get("watermark_pos", "top-right")
         self.wm_op = float(spec.get("watermark_opacity", 0.78))
         self.times = spec["timing"]
+        chunk_texts = spec.get("chunk_texts") or []
+        self.word_caps = [
+            C.load_word_variants(cd, i, chunk_texts[i], float(self.times[i][0]), float(self.times[i][1]), scale_fn=self._scale_overlay)
+            if i < len(chunk_texts) else []
+            for i in range(spec["n_chunks"])
+        ]
         self.exprs = spec["exprs"]
         rs = np.random.RandomState(9)
         self.blinks, tt = [], 1.5
@@ -1051,6 +1057,11 @@ class Renderer:
                 self.overlay(frame, self.endc, (self.W - self.endc.shape[1]) // 2, cap_y, min(1, (t - self.dur - 0.15) / 0.4))
         elif ci is not None:
             cap_im = self.caps[ci]
+            if ci < len(self.word_caps) and self.word_caps[ci]:
+                for we, w_arr in self.word_caps[ci]:
+                    cap_im = w_arr
+                    if t <= we:
+                        break
             self.overlay(frame, cap_im, (self.W - cap_im.shape[1]) // 2, cap_y, min(1, (t - cs) / 0.09 + 0.25))
         return np.clip(frame, 0, 255).astype(np.uint8)
 
@@ -1097,14 +1108,14 @@ def render_video(audio_path, chunks, timing, char_name, out_path, *, tail=2.4, e
                  bg_style="brick", lighting=None, audience_type=None, audience_pos="bottom",
                  watermark_on=True, watermark_name="Mic Down", watermark_handle="@micd.own",
                  watermark_pos="top-right", watermark_opacity=0.78,
-                 cast=None, layout="stage", progress=None):
+                 cast=None, layout="stage", auto_sfx=True, progress=None):
     """chunks: list of {'text','expr'}; timing: [[start,end],...] in seconds."""
     q_key = "draft" if quality == "draft" else "hd"
     rw, rh = RESOLUTION_SIZES.get((aspect, q_key), ASPECT_SIZES.get(aspect, (W, H)))
     fps = max(12, min(60, int(fps or FPS)))
     res_s = rw / (1920.0 if rw > rh else 1080.0)
     if caption_y is None:
-        base_cy = (1460 if subtitle_style == "cinema" else 1380) if rh >= rw else (790 if subtitle_style == "cinema" else 720)
+        base_cy = (1240 if subtitle_style == "cinema" else 1200) if rh >= rw else (790 if subtitle_style == "cinema" else 720)
         caption_y = int(round(base_cy * res_s))
     if lighting is None:
         lighting = "club" if stage_fx else "none"
@@ -1143,6 +1154,8 @@ def render_video(audio_path, chunks, timing, char_name, out_path, *, tail=2.4, e
                     bgm_segs[-1][1] = float(t1)
                 else:
                     bgm_segs.append([float(t0), float(t1), cur_bgm])
+        if auto_sfx and sfx_volume > 0 and not has_stage:
+            sfx_cues.extend(sfx.plan_retention_sfx(chunks, timing, dur, is_first_scene=True))
         if bgm_segs and tail > 0:
             bgm_segs[-1][1] = float(total)
         join_audio = audio_path
@@ -1178,6 +1191,7 @@ def render_video(audio_path, chunks, timing, char_name, out_path, *, tail=2.4, e
             chunk_speakers=chunk_speakers, subtitle_style=subtitle_style,
         )
         spec = {"char": char_name, "caps_dir": caps_dir, "timing": timing, "exprs": [c["expr"] for c in chunks],
+                "chunk_texts": [c["text"] for c in chunks],
                 "n_chunks": len(chunks), "dur": dur, "total": total, "env_path": env_path, "caption_y": caption_y,
                 "punch": punch, "spoiler_secs": 4.2, "stage_fx": stage_fx, "laugh_windows": laugh_windows,
                 "width": rw, "height": rh, "fps": fps, "cinema_cam": cinema_cam,

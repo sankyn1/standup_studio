@@ -60,6 +60,7 @@ class CinemaProjectModel(BaseModel):
     subtitle_style: str = "cinema"
     cinema_cam: bool = True
     face_each_other: bool = True
+    auto_sfx: bool = True
     max_chars: int = 52
     workers: int | None = None
     draft: bool = False

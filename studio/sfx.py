@@ -14,6 +14,7 @@ CLIP_FILES = {
     "applause": "applause.wav",
     "whoosh": "whoosh.wav",
     "ping": "ping.wav",
+    "pop": "pop.wav",
     "notification": "ping.wav",
     "phone_ring": "phone_ring.wav",
     "door_slam": "door_slam.wav",
@@ -149,8 +150,16 @@ def ensure_movie_audio_assets():
         l[-fade:] *= ramp[::-1]; r[-fade:] *= ramp[::-1]
         return np.stack([l, r], axis=1)
 
+    def _pop():
+        t = np.arange(int(0.14 * SR), dtype=np.float32) / SR
+        f = 240.0 + 420.0 * np.exp(-t * 36.0)
+        phase = 2 * np.pi * np.cumsum(f) / SR
+        m = np.sin(phase) * np.minimum(1.0, t / 0.004) * np.exp(-t * 28.0) * 0.62
+        return np.stack([m, m], axis=1)
+
     _sfx("whoosh.wav", _whoosh)
     _sfx("ping.wav", _ping)
+    _sfx("pop.wav", _pop)
     _sfx("phone_ring.wav", _phone_ring)
     _sfx("door_slam.wav", _door_slam)
     _sfx("vine_boom.wav", _vine_boom)
@@ -282,6 +291,51 @@ def _speech_duck_gain(speech, n_out, duck_depth=0.68):
     return np.interp(np.arange(n_out, dtype=np.float32), np.arange(nf, dtype=np.float32) * hop + hop / 2, gain_f)
 
 
+def plan_retention_sfx(chunks, timing, dur, *, scene_transition=None, is_first_scene=True, cooldown=2.2):
+    """Build weighted pattern-interrupt foley `(t_s, kind, weight)` for Frame-0 hooks, pans & reactions."""
+    if not chunks or not timing:
+        return []
+    ensure_movie_audio_assets()
+    cues = []
+    explicit_times = []
+    for i, ch in enumerate(chunks):
+        if i < len(timing) and (ch.get("sfx") or []):
+            explicit_times.append(float(timing[i][0]))
+
+    def _near_existing(t_s):
+        if any(abs(t_s - et) < 1.2 for et in explicit_times):
+            return True
+        return any(abs(t_s - ct) < cooldown for ct, _, _ in cues)
+
+    if not is_first_scene and (scene_transition or "") in ("whip_pan", "fade_black") and not (chunks[0].get("sfx") or []):
+        cues.append((0.02, "whoosh", 0.62))
+    elif is_first_scene and not (chunks[0].get("sfx") or []):
+        cues.append((0.01, "pop", 0.65))
+
+    for i, (ch, (s, _e)) in enumerate(zip(chunks, timing)):
+        if i == 0:
+            continue
+        if ch.get("sfx"):
+            continue
+        t0 = float(s)
+        if t0 >= max(0.2, float(dur) - 0.15):
+            continue
+        cam = (ch.get("cam") or "").lower()
+        expr = (ch.get("expr") or "").lower()
+        pick = None
+        if cam in ("pan_left", "pan_right"):
+            pick = (max(0.0, t0 - 0.05), "whoosh", 0.52)
+        elif cam == "shake" or expr == "shocked":
+            pick = (t0, "vine_boom", 0.55)
+        elif cam in ("closeup", "reaction") and expr in ("smirk", "point", "angry"):
+            pick = (t0, "pop", 0.48)
+        elif expr == "confused":
+            pick = (t0, "record_scratch", 0.42)
+        if pick and not _near_existing(pick[0]):
+            cues.append(pick)
+    return cues
+
+
 def mix_sfx(audio_path, out_wav, reactions, total_dur, volume=0.42):
     """Mix `reactions` onto `audio_path` with speech ducking, writing 16-bit stereo WAV."""
     return mix_movie_audio(audio_path, out_wav, reactions, [], [], total_dur, sfx_volume=volume, bgm_volume=0.0)
@@ -297,17 +351,23 @@ def mix_movie_audio(audio_path, out_wav, reactions, sfx_cues, bgm_segments, tota
     out_sig = speech.copy()
 
     all_cues = list(reactions or []) + list(sfx_cues or [])
-    gain = _speech_duck_gain(speech, n_out, duck_depth=0.65) if (all_cues or bgm_segments) else None
+    gain = _speech_duck_gain(speech, n_out, duck_depth=0.65) if all_cues else None
 
     if all_cues and sfx_volume > 0.0:
         clips = {}
-        for _, kind in all_cues:
+        parsed_cues = []
+        for item in all_cues:
+            if len(item) >= 3:
+                t0, kind, w = float(item[0]), item[1], float(item[2])
+            else:
+                t0, kind, w = float(item[0]), item[1], 1.0
+            parsed_cues.append((t0, kind, w))
             if kind not in clips and kind in CLIP_FILES:
                 p = os.path.join(SFX_DIR, CLIP_FILES[kind])
                 if os.path.isfile(p):
                     clips[kind] = _load_stereo_44k(p)
         sfx_buf = np.zeros((n_out, 2), np.float32)
-        for t0, kind in all_cues:
+        for t0, kind, w in parsed_cues:
             c = clips.get(kind)
             if c is None:
                 continue
@@ -315,7 +375,7 @@ def mix_movie_audio(audio_path, out_wav, reactions, sfx_cues, bgm_segments, tota
             if i0 >= n_out:
                 continue
             take = min(len(c), n_out - i0)
-            sfx_buf[i0:i0 + take] += c[:take]
+            sfx_buf[i0:i0 + take] += c[:take] * w
         out_sig = out_sig + sfx_buf * (float(sfx_volume) * gain[:, None])
 
     if bgm_segments and bgm_volume > 0.0:
