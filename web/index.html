@@ -705,6 +705,18 @@
           <button type="button" class="btn primary block" id="cinBtnDraft">Render Fast 720p Draft (24fps)</button>
           <button type="button" class="btn ghost block" id="cinBtnFull">Render Master 1080p Cinema</button>
           <a class="btn good block" id="cinBtnDownload" hidden><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download Cinema movie</a>
+          <a class="btn ghost block" id="cinBtnCover" hidden><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Download Grid Cover (.jpg)</a>
+        </div>
+
+        <div class="cin-audit-box" id="cinAbBox" style="margin-top:12px">
+          <div class="cin-audit-hdr">
+            <strong>A/B Hook Variant</strong>
+            <span class="badge">Reuses Scenes 2+</span>
+          </div>
+          <label class="field" style="margin:6px 0 8px">
+            <input type="text" id="cinHookB" placeholder="Paste Hook B line (swaps Scene 1 opener only)">
+          </label>
+          <button type="button" class="btn small ghost block" id="cinBtnHookB">Render Hook B Draft (A/B Test)</button>
         </div>
       </aside>
     </div>

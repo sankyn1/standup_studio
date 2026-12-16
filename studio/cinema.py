@@ -440,3 +440,80 @@ def render_cinema_movie(project, out_path, *, draft=False, workers=None, progres
         return out_path
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def replace_opening_hook(script_text, new_hook):
+    """Replace only the first spoken dialogue line in `script_text`, preserving scene metadata & tags."""
+    hook = (new_hook or "").strip()
+    if not hook:
+        raise ValueError("Enter a non-empty Hook B line.")
+    meta_prefixes = ("LOCATION:", "MOTION:", "VEHICLE:", "WEATHER:", "BG_SPEED:", "BG_PROMPT:", "TRANSITION:", "BGM:", "LAYOUT:", "===")
+    lines = (script_text or "").splitlines()
+    for idx, raw in enumerate(lines):
+        s = raw.strip()
+        if not s or any(s.upper().startswith(p) for p in meta_prefixes):
+            continue
+        # Found first spoken line: preserve "Speaker: " and optional leading [tags] if hook omits them
+        m = re.match(r"^([^:\n]{1,36}):\s*(.*)$", s)
+        if m and ":" not in hook.split("]")[0]:
+            spk = m.group(1).strip()
+            existing_tags = " ".join(re.findall(r"\[[^\]]+\]", m.group(2)))
+            clean_h = hook if hook.startswith("[") or not existing_tags else f"{existing_tags} {hook}"
+            lines[idx] = f"{spk}: {clean_h}"
+        else:
+            lines[idx] = hook
+        return "\n".join(lines)
+    raise ValueError("Scene 1 has no spoken dialogue line to replace.")
+
+
+def generate_cover_thumbnail(mp4_path, title_text, out_jpg, hook_line=""):
+    """Extract an active hero frame from `mp4_path` and stamp a high-contrast grid cover banner."""
+    import cv2
+    from PIL import Image
+    from . import captions as C
+
+    cap = cv2.VideoCapture(mp4_path)
+    fps = cap.get(cv2.CAP_PROP_FPS) or 24.0
+    n_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 1)
+    pick_fi = min(max(0, n_frames - 1), max(0, int(round(min(0.45, (n_frames / max(fps, 1.0)) * 0.25) * fps))))
+    cap.set(cv2.CAP_PROP_POS_FRAMES, pick_fi)
+    ok, frame = cap.read()
+    if not ok:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+        ok, frame = cap.read()
+    cap.release()
+    if not ok or frame is None:
+        raise RuntimeError("Could not read video frame for cover thumbnail.")
+
+    h, w = frame.shape[:2]
+    label = (hook_line or "").strip()
+    label = re.sub(r"^[^:\n]{1,36}:\s*", "", label)
+    label = re.sub(r"\[[^\]]+\]", "", label).strip()
+    cover_text = label if (label and len(label) <= 58) else (title_text or "Standup Studio")
+    eyebrow = title_text if (label and label != cover_text) else "MIC DOWN · @micd.own"
+
+    tmp = tempfile.mkdtemp(prefix="cover_")
+    try:
+        badge_png = os.path.join(tmp, "badge.png")
+        C.render_cover_badge(badge_png, cover_text, eyebrow=eyebrow)
+        badge = np.array(Image.open(badge_png).convert("RGBA"))
+        max_w = int(w * (0.86 if h >= w else 0.62))
+        if badge.shape[1] > max_w:
+            sc = max_w / float(badge.shape[1])
+            badge = cv2.resize(badge, (max(1, int(badge.shape[1] * sc)), max(1, int(badge.shape[0] * sc))), interpolation=cv2.INTER_AREA)
+        bh, bw = badge.shape[:2]
+        x0 = max(0, (w - bw) // 2)
+        y0 = int(h * (0.14 if h >= w else 0.08))
+        y1 = min(h, y0 + bh)
+        x1 = min(w, x0 + bw)
+        if y1 > y0 and x1 > x0:
+            src = badge[:y1 - y0, :x1 - x0]
+            al = src[:, :, 3:4].astype(np.float32) / 255.0
+            roi = frame[y0:y1, x0:x1].astype(np.float32)
+            rgb = src[:, :, :3][:, :, ::-1].astype(np.float32)
+            frame[y0:y1, x0:x1] = np.clip(roi * (1.0 - al) + rgb * al, 0, 255).astype(np.uint8)
+        os.makedirs(os.path.dirname(os.path.abspath(out_jpg)), exist_ok=True)
+        cv2.imwrite(out_jpg, frame, [int(cv2.IMWRITE_JPEG_QUALITY), 93])
+        return out_jpg
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)

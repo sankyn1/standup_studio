@@ -333,6 +333,53 @@ class CinemaDirectorTests(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_module5_cover_thumbnail_and_ab_hook_replacement(self):
+        raw_sc = (
+            "LOCATION: office\n"
+            "MOTION: static\n"
+            "Vikram: [smug] [cam: wide] Old opening line.\n"
+            "Meera: [laugh] [cam: closeup] Second line stays intact!"
+        )
+        swapped = CIN.replace_opening_hook(raw_sc, "Stop scrolling before five PM!")
+        self.assertIn("LOCATION: office", swapped)
+        self.assertIn("Vikram: [smug] [cam: wide] Stop scrolling before five PM!", swapped)
+        self.assertIn("Meera: [laugh] [cam: closeup] Second line stays intact!", swapped)
+
+        tmp = tempfile.mkdtemp(prefix="cin_m5_")
+        try:
+            # Build a tiny 10-frame 9:16 MP4 and render a real grid cover banner over it
+            mp4 = os.path.join(tmp, "tiny.mp4")
+            cover_jpg = os.path.join(tmp, "tiny_cover.jpg")
+            fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+            vw = cv2.VideoWriter(mp4, fourcc, 24.0, (720, 1280))
+            bg = np.full((1280, 720, 3), 48, dtype=np.uint8)
+            cv2.circle(bg, (360, 720), 160, (180, 140, 220), -1)
+            for _ in range(12):
+                vw.write(bg)
+            vw.release()
+
+            CIN.generate_cover_thumbnail(mp4, "Friday 5 PM Trap", cover_jpg, hook_line="Vikram: [shock] Why nobody leaves at five!")
+            self.assertTrue(os.path.isfile(cover_jpg))
+            self.assertGreater(os.path.getsize(cover_jpg), 10_000)
+            shutil.copyfile(
+                cover_jpg,
+                r"C:\Users\MTPC-384\.gemini\antigravity\brain\49439c88-300c-45ea-8b9c-12ac5bcd308b\scratch\module5_cover.jpg",
+            )
+
+            client = TestClient(web_app.app)
+            bad_ab = client.post("/api/cinema/ab-hook", json={
+                "proj": {
+                    "title": "Test Ep",
+                    "cast": [{"char": "vikram", "voice": "kokoro:am_adam"}, {"char": "meera", "voice": "kokoro:af_heart"}],
+                    "scenes": [{"name": "S1", "location": "office", "script": raw_sc}],
+                },
+                "hook_b": "   ",
+            })
+            self.assertEqual(bad_ab.status_code, 400)
+            self.assertEqual(client.get("/covers/nonexistent_cover_999.jpg").status_code, 404)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()

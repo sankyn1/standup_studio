@@ -736,35 +736,27 @@
     } catch { /* ignore */ }
   }
 
-  async function renderCinema(draft) {
-    if (cin.selected.length < 2) {
-      say("cinCastMsg", "Select at least 2 characters.");
-      return;
-    }
-    const payload = buildPayload(draft);
-    if (!payload.scenes.some((s) => s.script.trim())) {
-      say("cinRenderMsg", "Add dialogue lines in at least one scene.");
-      return;
-    }
+  async function _runRenderRequest(endpoint, bodyObj, draft, busyLabel) {
     const setCinProgress = (st) => {
       const p = Math.max(0.02, st.progress || 0);
       const pct = Math.round((st.progress || 0) * 100);
       $("cinBarFill").style.transform = `scaleX(${st.status === "done" ? 1 : p})`;
       $("cinBarFill").parentElement.setAttribute("aria-valuenow", pct);
       $("cinProgressPct").textContent = formatJobPct(st);
-      $("cinProgressMsg").textContent = st.message || st.status || (draft ? "Starting 720p Draft" : "Starting 1080p Cinema Master");
+      $("cinProgressMsg").textContent = st.message || st.status || busyLabel;
     };
     $("cinProgress").hidden = false;
-    setCinProgress({ progress: 0.02, status: "queued", message: draft ? "Starting 720p Draft" : "Starting 1080p Cinema Master" });
+    setCinProgress({ progress: 0.02, status: "queued", message: busyLabel });
     $("cinBtnDraft").disabled = true;
     $("cinBtnFull").disabled = true;
+    if ($("cinBtnHookB")) $("cinBtnHookB").disabled = true;
     say("cinRenderMsg", "");
 
     try {
-      const job = await api("/api/cinema/render", {
+      const job = await api(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(bodyObj),
       });
       cin.job = job;
       const doneJob = await pollJob(job, setCinProgress, 650);
@@ -777,6 +769,16 @@
       dl.href = `/videos/${encodeURIComponent(doneJob.file)}?download=1`;
       dl.download = doneJob.file;
       dl.hidden = false;
+      const cov = $("cinBtnCover");
+      if (cov) {
+        if (doneJob.cover_file) {
+          cov.href = `/covers/${encodeURIComponent(doneJob.cover_file)}?download=1`;
+          cov.download = doneJob.cover_file;
+          cov.hidden = false;
+        } else {
+          cov.hidden = true;
+        }
+      }
       refreshProjectList();
       if (typeof loadVideos === "function") loadVideos();
     } catch (err) {
@@ -785,7 +787,39 @@
       $("cinProgress").hidden = true;
       $("cinBtnDraft").disabled = false;
       $("cinBtnFull").disabled = false;
+      if ($("cinBtnHookB")) $("cinBtnHookB").disabled = false;
     }
+  }
+
+  async function renderCinema(draft) {
+    if (cin.selected.length < 2) {
+      say("cinCastMsg", "Select at least 2 characters.");
+      return;
+    }
+    const payload = buildPayload(draft);
+    if (!payload.scenes.some((s) => s.script.trim())) {
+      say("cinRenderMsg", "Add dialogue lines in at least one scene.");
+      return;
+    }
+    await _runRenderRequest("/api/cinema/render", payload, draft, draft ? "Starting 720p Draft" : "Starting 1080p Cinema Master");
+  }
+
+  async function renderHookB() {
+    if (cin.selected.length < 2) {
+      say("cinCastMsg", "Select at least 2 characters.");
+      return;
+    }
+    const hookB = ($("cinHookB")?.value || "").trim();
+    if (!hookB) {
+      say("cinRenderMsg", "Enter a Hook B opening line first.");
+      return;
+    }
+    const payload = buildPayload(true);
+    if (!payload.scenes.some((s) => s.script.trim())) {
+      say("cinRenderMsg", "Add dialogue lines in at least one scene.");
+      return;
+    }
+    await _runRenderRequest("/api/cinema/ab-hook", { proj: payload, hook_b: hookB }, true, "Rendering Hook B (Reusing Scenes 2+)");
   }
 
   function wire() {
@@ -956,6 +990,7 @@
 
     $("cinBtnDraft").addEventListener("click", () => renderCinema(true));
     $("cinBtnFull").addEventListener("click", () => renderCinema(false));
+    $("cinBtnHookB")?.addEventListener("click", renderHookB);
   }
 
   document.addEventListener("voices-updated", () => renderCastGrid());

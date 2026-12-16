@@ -41,6 +41,10 @@ html,body{margin:0;background:transparent}
 .wm-txt{display:flex;align-items:baseline;gap:10px;line-height:1.1}
 .wm-name{font-size:25px;font-weight:800;letter-spacing:.3px;color:#fff}
 .wm-id{font-size:22px;font-weight:800;color:#ff8ec7}
+.cover-card{display:inline-flex;flex-direction:column;align-items:center;gap:6px;padding:14px 28px;border-radius:20px;
+  background:rgba(10,8,14,.84);border:3px solid #ffd24c;box-shadow:0 8px 26px rgba(0,0,0,.62);max-width:920px;text-align:center}
+.cover-eyebrow{font-family:P,D,'DejaVu Sans',sans-serif;font-weight:800;font-size:22px;letter-spacing:1.4px;text-transform:uppercase;color:#ff8ec7}
+.cover-title{font-family:P,D,'DejaVu Sans',sans-serif;font-weight:800;font-size:50px;line-height:1.15;color:#ffd24c;text-shadow:0 3px 0 #000}
 """
 
 _IG_SVG = (
@@ -164,6 +168,29 @@ def render_images(out_dir, chunk_texts, end_text="", sign_text="", spoiler_text=
             page.evaluate("b => { document.getElementById('w').innerHTML = b; }", wm_inner)
             page.locator("#w > .wm").screenshot(path=os.path.join(out_dir, "watermark.png"), omit_background=True, animations="disabled")
         browser.close()
+
+
+def render_cover_badge(out_png, title_text, eyebrow="NEW EPISODE"):
+    """Render a transparent high-contrast cover title card PNG (`Poppins` + `Devanagari`) for grid thumbnails."""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError as e:
+        raise RuntimeError("Playwright is not installed.") from e
+    os.makedirs(os.path.dirname(os.path.abspath(out_png)), exist_ok=True)
+    clean_title = (title_text or "Comedy Short").strip()[:72]
+    clean_eye = (eyebrow or "").strip()[:36]
+    eye_html = f"<div class='cover-eyebrow'>{html.escape(clean_eye)}</div>" if clean_eye else ""
+    body = f"<div class='cover-card'>{eye_html}<div class='cover-title'>{html.escape(clean_title)}</div></div>"
+    css = CSS % {"p": _b64("Poppins-ExtraBold.woff2"), "d": _b64("NotoSansDevanagari-ExtraBold.woff2")}
+    doc = f"<!doctype html><html><head><style>{css}</style></head><body><div id='w'>{body}</div></body></html>"
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page(viewport={"width": 1080, "height": 400}, device_scale_factor=1)
+        page.set_content(doc, wait_until="load")
+        page.evaluate("() => document.fonts.ready")
+        page.locator("#w > .cover-card").screenshot(path=out_png, omit_background=True, animations="disabled")
+        browser.close()
+    return out_png
     if word_boxes:
         with open(os.path.join(out_dir, "word_boxes.json"), "w", encoding="utf-8") as f:
             json.dump(word_boxes, f)

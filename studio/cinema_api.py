@@ -89,6 +89,11 @@ class ParseLinesReq(BaseModel):
     cast: list[CinemaCastMember] = []
 
 
+class AbHookReq(BaseModel):
+    proj: CinemaProjectModel
+    hook_b: str = ""
+
+
 def make_cinema_router(jobs, render_lock, speak_lock, default_workers_fn):
     router = APIRouter()
 
@@ -258,19 +263,30 @@ def make_cinema_router(jobs, render_lock, speak_lock, default_workers_fn):
                         proj_dict, out, draft=draft, workers=workers,
                         progress=lambda f, m="": job.update(progress=float(f), message=m),
                     )
+                cover_name = ""
+                try:
+                    cover_out = os.path.splitext(out)[0] + "_cover.jpg"
+                    first_script = (proj_dict.get("scenes") or [{}])[0].get("script", "")
+                    first_spoken = next(
+                        (ln.strip() for ln in first_script.splitlines() if ln.strip() and not ln.strip().upper().startswith(("LOCATION:", "MOTION:", "VEHICLE:", "WEATHER:", "BG_SPEED:", "BG_PROMPT:", "TRANSITION:", "BGM:", "LAYOUT:", "==="))),
+                        "",
+                    )
+                    CIN.generate_cover_thumbnail(out, proj_dict.get("title") or job["title"], cover_out, hook_line=first_spoken)
+                    cover_name = os.path.basename(cover_out)
+                except Exception:
+                    cover_name = ""
                 vec_ids = set(list_movie_characters())
                 char_label = " & ".join(
                     (load_movie_character(c["char"])["name"] if c["char"] in vec_ids else Character(c["char"]).name)
                     for c in proj_dict["cast"]
                 )
                 with open(os.path.splitext(out)[0] + ".json", "w", encoding="utf-8") as f:
-                    json.dump({"character": char_label, "preview": draft, "title": job["title"]}, f, ensure_ascii=False)
-                job.update(status="done", progress=1.0, message="Done", seconds=round(time.time() - started))
+                    json.dump({"character": char_label, "preview": draft, "title": job["title"], "cover": cover_name}, f, ensure_ascii=False)
+                job.update(status="done", progress=1.0, message="Done", cover_file=cover_name, seconds=round(time.time() - started))
             except Exception as e:
                 job.update(status="error", message=str(e))
 
-    @router.post("/api/cinema/render")
-    def render_cinema_api(proj: CinemaProjectModel):
+    def _enqueue_cinema_render(proj: CinemaProjectModel, tag_suffix=""):
         if len(proj.cast) < 2 or len(proj.cast) > 4:
             raise HTTPException(400, "Pick between 2 and 4 characters.")
         vec_ids = set(list_movie_characters())
@@ -287,15 +303,44 @@ def make_cinema_router(jobs, render_lock, speak_lock, default_workers_fn):
         proj_dict = CIN.save_cinema_project(proj.model_dump())
         stem = re.sub(r"[^A-Za-z0-9._-]+", "_", proj.title)[:40].strip("._") or "cinema"
         job_id = uuid.uuid4().hex
-        file = f"{stem}{'_draft' if proj.draft else ''}_{time.strftime('%Y%m%d-%H%M%S')}_{job_id[:4]}.mp4"
+        file = f"{stem}{tag_suffix}{'_draft' if proj.draft else ''}_{time.strftime('%Y%m%d-%H%M%S')}_{job_id[:4]}.mp4"
         job = {
             "id": job_id, "status": "queued", "progress": 0.0,
             "message": "Waiting for current render", "file": file,
+            "cover_file": "",
             "title": proj.title or "cinema", "preview": proj.draft, "created": time.time(),
         }
         jobs[job_id] = job
         workers = max(1, min(8, proj.workers or default_workers_fn()))
         threading.Thread(target=_run_cinema_job, args=(job, proj_dict, proj.draft, workers), daemon=True).start()
         return job
+
+    @router.post("/api/cinema/render")
+    def render_cinema_api(proj: CinemaProjectModel):
+        return _enqueue_cinema_render(proj)
+
+    @router.post("/api/cinema/ab-hook")
+    def render_cinema_ab_hook(req: AbHookReq):
+        proj_data = req.proj.model_dump()
+        if not proj_data.get("scenes"):
+            raise HTTPException(400, "Add Scene 1 before rendering a Hook B variant.")
+        try:
+            proj_data["scenes"][0]["script"] = CIN.replace_opening_hook(proj_data["scenes"][0].get("script", ""), req.hook_b)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        base_id = (proj_data.get("id") or CIN._slug(proj_data.get("title") or "cinema")).removesuffix("_hook_b")
+        proj_data["id"] = f"{base_id}_hook_b"
+        base_title = (proj_data.get("title") or "Cinema V2 Episode").replace(" (Hook B)", "")
+        proj_data["title"] = f"{base_title} (Hook B)"
+        return _enqueue_cinema_render(CinemaProjectModel(**proj_data), tag_suffix="_hookB")
+
+    @router.get("/covers/{name}")
+    def cover_file(name: str, download: bool = False):
+        if os.path.basename(name) != name or not name.lower().endswith(".jpg"):
+            raise HTTPException(404, "Cover image not found.")
+        path = os.path.join(OUT_DIR, name)
+        if not os.path.isfile(path):
+            raise HTTPException(404, "Cover image not found.")
+        return FileResponse(path, media_type="image/jpeg", filename=name if download else None)
 
     return router
