@@ -133,6 +133,44 @@ class StageAndSfxTests(unittest.TestCase):
             self.assertEqual(f_curtain.shape, (1080, 1920, 3))
             self.assertGreater(float(np.abs(f_curtain.astype(np.float32) - f_minimal.astype(np.float32)).mean()), 4.0)
 
+    def test_module4_retention_sfx_planner_and_weighted_mix(self):
+        sfx.ensure_movie_audio_assets()
+        durs = sfx.clip_durations()
+        self.assertIn("pop", durs)
+        self.assertGreater(durs["pop"], 0.05)
+
+        chunks = [
+            {"text": "Wait before you scroll!", "expr": "deadpan", "cam": "wide", "sfx": []},
+            {"text": "Close line throttled", "expr": "shocked", "cam": "shake", "sfx": []},
+            {"text": "Explicit user cue", "expr": "smirk", "cam": "closeup", "sfx": ["ping"]},
+            {"text": "Big twist payoff!", "expr": "shocked", "cam": "closeup", "sfx": []},
+            {"text": "Pan exit joke!", "expr": "smirk", "cam": "pan_right", "sfx": []},
+        ]
+        timing = [[0.0, 0.9], [0.9, 1.8], [2.4, 3.6], [4.2, 5.4], [6.8, 7.9]]
+        cues = sfx.plan_retention_sfx(chunks, timing, 8.0, scene_transition="whip_pan", is_first_scene=True, cooldown=2.2)
+        self.assertEqual(cues[0][1], "pop")
+        # Turn 1 (0.9s) skipped due to cooldown after Frame-0 pop; Turn 2 (2.4s) skipped because explicit sfx exists
+        times = [round(c[0], 2) for c in cues]
+        self.assertNotIn(0.9, times)
+        self.assertNotIn(2.4, times)
+        kinds = [c[1] for c in cues]
+        self.assertIn("vine_boom", kinds)
+        self.assertIn("whoosh", kinds)
+
+        sc2_cues = sfx.plan_retention_sfx(chunks[:1], timing[:1], 1.2, scene_transition="whip_pan", is_first_scene=False)
+        self.assertEqual(sc2_cues[0][1], "whoosh")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            wav = os.path.join(tmp, "speech.wav")
+            _write_tone_wav(wav, dur=8.2)
+            out = os.path.join(tmp, "ret_mix.wav")
+            sfx.mix_movie_audio(wav, out, [], cues, [[0.0, 8.2, "quirky"]], 8.2, sfx_volume=0.45, bgm_volume=0.22)
+            with wave.open(out, "rb") as w:
+                self.assertEqual(w.getnchannels(), 2)
+                frames = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
+            self.assertLessEqual(float(np.max(np.abs(frames))), 0.96)
+            self.assertGreater(float(np.abs(frames[:int(0.1 * sfx.SR)]).max()), 0.01)
+
 
 if __name__ == "__main__":
     unittest.main()
