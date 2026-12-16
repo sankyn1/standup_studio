@@ -1,0 +1,64 @@
+{
+  "id": "ramesh",
+  "name": "Ramesh Uncle",
+  "role": "Strict Indian dad, boss, or skeptical neighbor uncle in Nehru vest",
+  "style": "human",
+  "hair_style": "side_part_salt",
+  "outfit": "kurta_vest",
+  "mustache": true,
+  "glasses": "round",
+  "height_scale": 1.01,
+  "proportions": {
+    "head_rx": 49,
+    "head_ry": 54,
+    "torso_h": 146,
+    "shoulder_w": 54,
+    "hip_w": 41,
+    "upper_arm": 64,
+    "forearm": 60,
+    "thigh": 76,
+    "shin": 76
+  },
+  "palette": {
+    "skin": [
+      132,
+      168,
+      214
+    ],
+    "skin_shadow": [
+      104,
+      136,
+      182
+    ],
+    "hair": [
+      148,
+      148,
+      154
+    ],
+    "shirt": [
+      226,
+      232,
+      238
+    ],
+    "jacket": [
+      48,
+      72,
+      108
+    ],
+    "pants": [
+      210,
+      214,
+      220
+    ],
+    "shoes": [
+      36,
+      44,
+      62
+    ],
+    "ink": [
+      20,
+      18,
+      18
+    ]
+  }
+}

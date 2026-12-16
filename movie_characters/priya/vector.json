@@ -1,0 +1,64 @@
+{
+  "id": "priya",
+  "name": "Priya",
+  "role": "Witty college student or startup coworker with ponytail and stylish hoodie",
+  "style": "human",
+  "hair_style": "high_ponytail",
+  "outfit": "hoodie_jacket",
+  "earrings": true,
+  "glasses": "cat_eye",
+  "height_scale": 0.95,
+  "proportions": {
+    "head_rx": 45,
+    "head_ry": 51,
+    "torso_h": 136,
+    "shoulder_w": 45,
+    "hip_w": 35,
+    "upper_arm": 61,
+    "forearm": 58,
+    "thigh": 74,
+    "shin": 75
+  },
+  "palette": {
+    "skin": [
+      138,
+      174,
+      220
+    ],
+    "skin_shadow": [
+      108,
+      140,
+      186
+    ],
+    "hair": [
+      44,
+      28,
+      28
+    ],
+    "shirt": [
+      244,
+      244,
+      246
+    ],
+    "jacket": [
+      98,
+      172,
+      238
+    ],
+    "pants": [
+      78,
+      52,
+      42
+    ],
+    "shoes": [
+      232,
+      236,
+      242
+    ],
+    "ink": [
+      20,
+      18,
+      18
+    ]
+  }
+}

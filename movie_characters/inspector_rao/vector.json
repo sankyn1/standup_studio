@@ -1,0 +1,63 @@
+{
+  "id": "inspector_rao",
+  "name": "Inspector Rao",
+  "role": "Dramatic traffic cop or strict inspector with peaked cap and handlebar mustache",
+  "style": "human",
+  "hair_style": "cop_cap",
+  "outfit": "uniform_khaki",
+  "mustache": true,
+  "height_scale": 1.04,
+  "proportions": {
+    "head_rx": 49,
+    "head_ry": 54,
+    "torso_h": 148,
+    "shoulder_w": 55,
+    "hip_w": 39,
+    "upper_arm": 66,
+    "forearm": 62,
+    "thigh": 78,
+    "shin": 78
+  },
+  "palette": {
+    "skin": [
+      122,
+      158,
+      208
+    ],
+    "skin_shadow": [
+      92,
+      124,
+      174
+    ],
+    "hair": [
+      28,
+      26,
+      28
+    ],
+    "shirt": [
+      112,
+      148,
+      172
+    ],
+    "jacket": [
+      104,
+      142,
+      168
+    ],
+    "pants": [
+      92,
+      126,
+      152
+    ],
+    "shoes": [
+      24,
+      24,
+      26
+    ],
+    "ink": [
+      18,
+      16,
+      16
+    ]
+  }
+}

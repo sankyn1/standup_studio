@@ -202,6 +202,10 @@ def audit_cinema_project(proj):
                     add("warning", "character_positioning", f"{sname} line {l_no}: Invalid facing '[facing: {cv}]'.", "Use left, right, or front.", s_idx)
                 elif ck == "sfx" and cv not in valid_sfx:
                     add("warning", "audio_sync", f"{sname} line {l_no}: Unknown SFX '[sfx: {cv}]' will be ignored.", f"Valid SFX: {', '.join(sorted(valid_sfx))}.", s_idx)
+                elif ck == "fx":
+                    bad_fx = [p.strip() for p in cv.split(",") if p.strip() and p.strip() not in CS.AMBIENT_FX]
+                    if bad_fx:
+                        add("warning", "background", f"{sname} line {l_no}: Unknown living FX '[fx: {cv}]'.", f"Supported FX: {', '.join(CS.AMBIENT_FX)}.", s_idx)
                 elif ck in ("enter", "exit"):
                     if cv not in ("left", "right"):
                         add("warning", "character_positioning", f"{sname} line {l_no}: Invalid motion direction '[{ck}: {cv}]'.", "Use left or right.", s_idx)

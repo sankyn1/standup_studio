@@ -165,6 +165,7 @@ class CinemaRenderer:
         self.world_motion = spec.get("world_motion", "static")
         self.vehicle = spec.get("vehicle", "none")
         self.weather = spec.get("weather", "clear")
+        self.fx = spec.get("fx", "auto")
         self.bg_speed = float(spec.get("bg_speed", 1.0))
 
         self.timing = spec["timing"]
@@ -181,6 +182,7 @@ class CinemaRenderer:
         self.chunk_vehicles = spec["chunk_vehicles"]
         self.chunk_weathers = spec["chunk_weathers"]
         self.chunk_scenes = spec["chunk_scenes"]
+        self.chunk_fxs = spec.get("chunk_fxs") or [None] * spec["n_chunks"]
 
         d = np.load(spec["env_path"])
         self.env, self.hopen, self.envs = d["env"], d["hopen"], d["envs"]
@@ -362,9 +364,10 @@ class CinemaRenderer:
         w_mot = self.chunk_world_motions[idx] or self.world_motion
         veh = self.chunk_vehicles[idx] or self.vehicle
         wea = self.chunk_weathers[idx] or self.weather
+        cur_fx = self.chunk_fxs[idx] or self.fx
 
         world = self._world(scene_now)
-        bg_frame, winfo = world.compose(t, motion=w_mot, vehicle=veh, weather=wea, bg_speed=self.bg_speed)
+        bg_frame, winfo = world.compose(t, motion=w_mot, vehicle=veh, weather=wea, bg_speed=self.bg_speed, fx=cur_fx)
 
         # Resolve Cinema 2.5D camera params up front so world & cast separate by depth plane!
         z, fx, fy, cam_kind = 1.0, self.W * 0.5, self.H * 0.45, "wide"
@@ -633,7 +636,7 @@ def _encode_cinema_segment(job):
 
 def render_cinema_video(
     audio_path, chunks, timing, out_path, *,
-    cast, scene="city_street", world_motion="static", vehicle="none", weather="clear", bg_speed=1.0,
+    cast, scene="city_street", world_motion="static", vehicle="none", weather="clear", fx="auto", bg_speed=1.0,
     layout="stage", bgm="none", bgm_volume=0.22, sfx_volume=0.45,
     aspect="16:9", quality="hd", fps=30, subtitle_style="cinema",
     cinema_cam=True, face_each_other=True, tail=0.5, end_text="",
@@ -725,9 +728,10 @@ def render_cinema_video(
             "chunk_vehicles": [c.get("vehicle") for c in chunks],
             "chunk_weathers": [c.get("weather") for c in chunks],
             "chunk_scenes": [c.get("scene") for c in chunks],
+            "chunk_fxs": [c.get("fx") for c in chunks],
             "cast": cast, "layout": layout,
             "cinema_cam": cinema_cam, "face_each_other": face_each_other,
-            "scene": scene, "world_motion": world_motion, "vehicle": vehicle, "weather": weather, "bg_speed": bg_speed,
+            "scene": scene, "world_motion": world_motion, "vehicle": vehicle, "weather": weather, "fx": fx, "bg_speed": bg_speed,
             "watermark_pos": watermark_pos, "watermark_opacity": watermark_opacity,
             "quality": quality,
         }

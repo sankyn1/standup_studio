@@ -405,6 +405,75 @@ def _draw_torso(bgr, al, pelvis, shoulders_mid, sh_w, hip_w, torso_deg, outfit, 
                 d0 = (int(nx + fcx_off + ds * 11 * scale), int(ny + collar_drop * 0.9))
                 d1 = (int(nx + fcx_off + ds * 13 * scale), int(ny + collar_drop * 3.8))
                 cv2.line(bgr, d0, d1, (240, 240, 245), max(2, int(2.6 * scale)), cv2.LINE_AA)
+        elif outfit == "kurta_vest":
+            # Crisp kurta placket + Nehru vest collar + pocket square accent
+            inner = np.array([
+                [nx + fcx_off - ux * (in_t * 0.65), ny + collar_drop * 0.3],
+                [nx + fcx_off + ux * (in_t * 0.65), ny + collar_drop * 0.3],
+                [px + fcx_off * 0.5 + ux * (in_b * 0.45), py + 6 * scale],
+                [px + fcx_off * 0.5 - ux * (in_b * 0.45), py + 6 * scale],
+            ], dtype=np.int32)
+            cv2.fillPoly(bgr, [inner], sh_c, cv2.LINE_AA)
+            cv2.polylines(bgr, [inner], True, ink_c, max(1, int(iw * 0.8)), cv2.LINE_AA)
+            for bt_f in (0.28, 0.48, 0.68):
+                bx = int(nx + fcx_off * (1.0 - bt_f * 0.4))
+                by = int(ny + (py - ny) * bt_f)
+                cv2.circle(bgr, (bx, by), max(2, int(2.6 * scale)), ink_c, -1, cv2.LINE_AA)
+            pk = np.array([
+                [nx + fcx_off + ux * top_w * 0.36, 0.36 * ny + 0.64 * py],
+                [nx + fcx_off + ux * top_w * 0.60, 0.36 * ny + 0.64 * py],
+                [nx + fcx_off + ux * top_w * 0.48, 0.28 * ny + 0.72 * py],
+            ], dtype=np.int32)
+            cv2.fillPoly(bgr, [pk], (238, 226, 200), cv2.LINE_AA)
+        elif outfit == "doctor_coat":
+            # Teal V-neck scrubs + open white doctor coat lapels + stethoscope curve
+            vx_m, vy_m = px + fcx_off * 0.5, 0.38 * ny + 0.62 * py
+            inner = np.array([
+                [nx + fcx_off - ux * in_t, ny + collar_drop * 0.3],
+                [nx + fcx_off + ux * in_t, ny + collar_drop * 0.3],
+                [px + fcx_off * 0.5 + ux * (in_b * 0.65), py + 6 * scale],
+                [px + fcx_off * 0.5 - ux * (in_b * 0.65), py + 6 * scale],
+            ], dtype=np.int32)
+            cv2.fillPoly(bgr, [inner], sh_c, cv2.LINE_AA)
+            cv2.polylines(bgr, [inner], True, ink_c, max(1, int(iw * 0.75)), cv2.LINE_AA)
+            # Stethoscope around neck
+            cv2.ellipse(bgr, (int(nx + fcx_off * 0.6), int(ny + collar_drop * 2.2)), (int(top_w * 0.42), int(26 * scale)), -torso_deg, 15, 165, (64, 68, 76), max(2, int(3.8 * scale)), cv2.LINE_AA)
+            cv2.circle(bgr, (int(nx + fcx_off + ux * top_w * 0.36), int(0.46 * ny + 0.54 * py)), max(4, int(6.5 * scale)), (180, 186, 196), -1, cv2.LINE_AA)
+            cv2.circle(bgr, (int(nx + fcx_off + ux * top_w * 0.36), int(0.46 * ny + 0.54 * py)), max(4, int(6.5 * scale)), ink_c, max(1, int(1.6 * scale)), cv2.LINE_AA)
+        elif outfit == "uniform_khaki":
+            # Khaki officer shirt + shoulder epaulets + two chest flap pockets + badge
+            for ls in (-1.0, 1.0):
+                ep0 = (int(nx + ls * ux * top_w * 0.52), int(ny + collar_drop * 0.4))
+                ep1 = (int(nx + ls * ux * top_w * 0.92), int(ny + collar_drop * 0.9))
+                cv2.line(bgr, ep0, ep1, _shade(jk_c, 0.72), max(4, int(7 * scale)), cv2.LINE_AA)
+                px_c = int(nx + fcx_off + ls * ux * top_w * 0.46)
+                py_c = int(0.38 * ny + 0.62 * py)
+                pw, ph = max(6, int(13 * scale)), max(6, int(14 * scale))
+                cv2.rectangle(bgr, (px_c - pw, py_c - ph), (px_c + pw, py_c + ph), _shade(jk_c, 0.88), -1)
+                cv2.rectangle(bgr, (px_c - pw, py_c - ph), (px_c + pw, py_c + ph), ink_c, max(1, int(1.6 * scale)))
+            cv2.line(bgr, (int(nx + fcx_off * 0.5), int(ny + collar_drop)), (int(px + fcx_off * 0.5), int(py + 6 * scale)), ink_c, max(1, int(iw * 0.7)), cv2.LINE_AA)
+            # Sam Browne belt + gold buckle
+            cv2.line(bgr, (int(px - ux * hem_w), int(py - 4 * scale)), (int(px + ux * hem_w), int(py - 4 * scale)), (34, 28, 26), max(4, int(8 * scale)), cv2.LINE_AA)
+            cv2.rectangle(bgr, (int(px + fcx_off * 0.4 - 6 * scale), int(py - 8 * scale)), (int(px + fcx_off * 0.4 + 6 * scale), int(py + 1 * scale)), (82, 198, 244), -1)
+        elif outfit == "saree_shawl":
+            # Inner blouse + diagonal silk pallu/shawl sash with gold border
+            sash = np.array([
+                [nx - ux * top_w * 0.88, ny + collar_drop * 0.5],
+                [nx - ux * top_w * 0.25, ny + collar_drop * 0.4],
+                [px + ux * hem_w * 0.92, py + 6 * scale],
+                [px + ux * hem_w * 0.28, py + 6 * scale],
+            ], dtype=np.int32)
+            cv2.fillPoly(bgr, [sash], sh_c, cv2.LINE_AA)
+            cv2.polylines(bgr, [sash], True, (82, 194, 242), max(2, int(3.0 * scale)), cv2.LINE_AA)
+            cv2.polylines(bgr, [sash], True, ink_c, max(1, int(iw * 0.7)), cv2.LINE_AA)
+        elif outfit == "tee_backpack":
+            # Crewneck tee + twin backpack straps
+            cv2.ellipse(bgr, (int(nx + fcx_off * 0.5), int(ny + collar_drop * 0.3)), (int(top_w * 0.38), int(11 * scale)), -torso_deg, 10, 170, ink_c, max(1, int(iw * 0.85)), cv2.LINE_AA)
+            for ls in (-1.0, 1.0):
+                st_x = int(nx + fcx_off * 0.4 + ls * ux * top_w * 0.55)
+                sb_x = int(px + fcx_off * 0.4 + ls * ux * hem_w * 0.62)
+                cv2.line(bgr, (st_x, int(ny + collar_drop * 0.5)), (sb_x, int(py + 2 * scale)), (38, 42, 48), max(4, int(7.5 * scale)), cv2.LINE_AA)
+                cv2.line(bgr, (st_x, int(ny + collar_drop * 0.5)), (sb_x, int(py + 2 * scale)), ink_c, max(1, int(1.6 * scale)), cv2.LINE_AA)
         else:
             # Minimal tee: neck collar arc + clean hem welt
             cv2.ellipse(bgr, (int(nx + fcx_off * 0.5), int(ny + collar_drop * 0.3)), (int(top_w * 0.38), int(11 * scale)), -torso_deg, 10, 170, ink_c, max(1, int(iw * 0.85)), cv2.LINE_AA)
@@ -442,7 +511,7 @@ def _draw_head_and_face(bgr, al, char_spec, neck, pose, expr, mouth_h, mouth_dh,
     _tapered_limb(bgr, al, (neck[0], neck[1] + 6 * scale), (hx, hy + hry * 0.35), 14.0 * scale, 12.0 * scale, skin_sh, ink, iw * 0.85, cel_shadow=False)
 
     hlag = pose.get("hair_lag", 0.0)
-    # Back cascading hair for Meera (`wavy_long`)
+    # Back cascading hair (`wavy_long`), ponytail (`high_ponytail`), or silver bun (`silver_bun`)
     if hair_style == "wavy_long":
         bhx = int(round(hx - yaw * hrx * 0.28 + hlag * 1.4 * scale))
         bhy = int(round(hy + hry * 0.34))
@@ -451,6 +520,19 @@ def _draw_head_and_face(bgr, al, char_spec, neck, pose, expr, mouth_h, mouth_dh,
         cv2.ellipse(bgr, (bhx, bhy), (int(hrx * 1.24), int(hry * 1.38)), -hdeg + hlag * 0.5, 0, 360, hair, -1, cv2.LINE_AA)
         # Hair luster shine crescent
         cv2.ellipse(bgr, (bhx - int(hrx * 0.15), bhy - int(hry * 0.38)), (int(hrx * 0.62), int(hry * 0.26)), -hdeg, 200, 320, _tint(hair, 32), max(2, int(4.5 * scale)), cv2.LINE_AA)
+    elif hair_style == "high_ponytail":
+        tail_x = int(round(hx - dir_s * hrx * (0.95 if abs(yaw) > 0.2 else 0.78) + hlag * 1.8 * scale))
+        tail_y = int(round(hy - hry * 0.10))
+        cv2.ellipse(bgr, (tail_x, tail_y), (int(hrx * 0.42) + iw, int(hry * 0.82) + iw), -hdeg + dir_s * 16 + hlag * 0.8, 0, 360, ink, -1, cv2.LINE_AA)
+        cv2.ellipse(al, (tail_x, tail_y), (int(hrx * 0.42) + iw, int(hry * 0.82) + iw), -hdeg + dir_s * 16 + hlag * 0.8, 0, 360, 255, -1, cv2.LINE_AA)
+        cv2.ellipse(bgr, (tail_x, tail_y), (int(hrx * 0.42), int(hry * 0.82)), -hdeg + dir_s * 16 + hlag * 0.8, 0, 360, hair, -1, cv2.LINE_AA)
+    elif hair_style == "silver_bun":
+        bun_x = int(round(hx - yaw * hrx * 0.72))
+        bun_y = int(round(hy - hry * 0.76))
+        br = max(8, int(round(19 * scale)))
+        cv2.circle(bgr, (bun_x, bun_y), br + iw, ink, -1, cv2.LINE_AA)
+        cv2.circle(al, (bun_x, bun_y), br + iw, 255, -1, cv2.LINE_AA)
+        cv2.circle(bgr, (bun_x, bun_y), br, hair, -1, cv2.LINE_AA)
 
     # Ears with inner shell curve
     for esign in (-1, 1):
@@ -559,6 +641,46 @@ def _draw_head_and_face(bgr, al, char_spec, neck, pose, expr, mouth_h, mouth_dh,
         n2 = rot_pt(yaw * 5 * scale, hry * 0.19)
         cv2.polylines(bgr, [np.array([n0, n1, n2], dtype=np.int32)], False, ink, max(1, int(2.3 * scale)), cv2.LINE_AA)
 
+    # Glasses (`round`, `rect`, `cat_eye`)
+    gl_kind = char_spec.get("glasses")
+    if gl_kind:
+        gl_r = max(7, int(round(14.8 * scale)))
+        gl_w = max(1, int(round(1.9 * scale)))
+        gl_col = (44, 42, 48)
+        g_pts = []
+        for sgn in sides:
+            if not profile and sgn * yaw < -0.78:
+                continue
+            gx_p, gy_p = rot_pt(sgn * eye_gap + (dir_s * hrx * 0.06 if profile else 0.0), -hry * 0.12)
+            gp = (int(round(gx_p)), int(round(gy_p)))
+            g_pts.append(gp)
+            if gl_kind == "rect":
+                cv2.rectangle(bgr, (gp[0] - gl_r, gp[1] - int(gl_r * 0.74)), (gp[0] + gl_r, gp[1] + int(gl_r * 0.74)), gl_col, gl_w, cv2.LINE_AA)
+            elif gl_kind == "cat_eye":
+                cv2.ellipse(bgr, gp, (int(gl_r * 1.05), int(gl_r * 0.72)), -hdeg - sgn * 8, 0, 360, (62, 32, 92), gl_w, cv2.LINE_AA)
+            else:
+                cv2.circle(bgr, gp, gl_r, gl_col, gl_w, cv2.LINE_AA)
+        if len(g_pts) == 2:
+            cv2.line(bgr, (g_pts[0][0] + int(gl_r * 0.8), g_pts[0][1]), (g_pts[1][0] - int(gl_r * 0.8), g_pts[1][1]), gl_col, gl_w, cv2.LINE_AA)
+
+    # Mustache (`mustache`: True)
+    if char_spec.get("mustache"):
+        ms_l = rot_pt(-hrx * 0.34, hry * 0.29)
+        ms_c = rot_pt(0, hry * 0.24)
+        ms_r = rot_pt(hrx * 0.34, hry * 0.29)
+        ms_poly = np.array([
+            ms_l,
+            rot_pt(-hrx * 0.14, hry * 0.21),
+            ms_c,
+            rot_pt(hrx * 0.14, hry * 0.21),
+            ms_r,
+            rot_pt(hrx * 0.18, hry * 0.32),
+            rot_pt(0, hry * 0.28),
+            rot_pt(-hrx * 0.18, hry * 0.32),
+        ], dtype=np.int32)
+        cv2.fillPoly(bgr, [ms_poly], hair, cv2.LINE_AA)
+        cv2.polylines(bgr, [ms_poly], True, ink, max(1, int(1.6 * scale)), cv2.LINE_AA)
+
     # 4-shape Viseme Mouth with Teeth + Tongue
     mcx, mcy = rot_pt(dir_s * hrx * 0.08 if profile else 0.0, hry * 0.44)
     mw = hrx * (0.28 if profile else 0.42 * (1.0 - 0.25 * abs(yaw)))
@@ -639,6 +761,52 @@ def _draw_head_and_face(bgr, al, char_spec, neck, pose, expr, mouth_h, mouth_dh,
         p0 = (int(top_x), int(top_y - hry * 0.18))
         cv2.line(bgr, p0, (int(top_x - 8 * scale + hlag * scale), int(top_y - hry * 0.48)), ink, max(2, int(2.8 * scale)), cv2.LINE_AA)
         cv2.line(bgr, p0, (int(top_x + 9 * scale + hlag * scale), int(top_y - hry * 0.44)), ink, max(2, int(2.8 * scale)), cv2.LINE_AA)
+    elif hair_style in ("side_part_salt", "silver_bun"):
+        cv2.ellipse(bgr, (int(top_x), int(top_y + hry * 0.04)), (int(hrx * 1.03), int(hry * 0.46)), -hdeg, 175, 365, hair, -1, cv2.LINE_AA)
+        cv2.ellipse(al, (int(top_x), int(top_y + hry * 0.04)), (int(hrx * 1.03), int(hry * 0.46)), -hdeg, 175, 365, 255, -1, cv2.LINE_AA)
+        cv2.ellipse(bgr, (int(top_x), int(top_y + hry * 0.04)), (int(hrx * 1.03), int(hry * 0.46)), -hdeg, 175, 365, ink, max(2, int(2.5 * scale)), cv2.LINE_AA)
+    elif hair_style == "high_ponytail":
+        cv2.ellipse(bgr, (int(top_x), int(top_y + hry * 0.04)), (int(hrx * 1.05), int(hry * 0.50)), -hdeg, 175, 365, hair, -1, cv2.LINE_AA)
+        cv2.ellipse(al, (int(top_x), int(top_y + hry * 0.04)), (int(hrx * 1.05), int(hry * 0.50)), -hdeg, 175, 365, 255, -1, cv2.LINE_AA)
+        cv2.ellipse(bgr, (int(top_x), int(top_y + hry * 0.04)), (int(hrx * 1.05), int(hry * 0.50)), -hdeg, 175, 365, ink, max(2, int(2.5 * scale)), cv2.LINE_AA)
+    elif hair_style == "curly_crop":
+        for ck in (-0.65, -0.32, 0.0, 0.34, 0.66):
+            cx_c = int(round(top_x + ck * hrx * 0.92 + hlag * 0.5 * scale))
+            cy_c = int(round(top_y - (1.0 - abs(ck) * 0.45) * hry * 0.22))
+            cr = max(6, int(round(16 * scale)))
+            cv2.circle(bgr, (cx_c, cy_c), cr + 2, ink, -1, cv2.LINE_AA)
+            cv2.circle(al, (cx_c, cy_c), cr + 2, 255, -1, cv2.LINE_AA)
+            cv2.circle(bgr, (cx_c, cy_c), cr, hair, -1, cv2.LINE_AA)
+    elif hair_style == "cop_cap":
+        # Khaki peaked police cap + shiny dark visor + gold crest
+        cap_poly = np.array([
+            [top_x - hrx * 1.12, top_y + hry * 0.08],
+            [top_x - hrx * 0.95, top_y - hry * 0.52],
+            [top_x + hrx * 0.95, top_y - hry * 0.52],
+            [top_x + hrx * 1.12, top_y + hry * 0.08],
+        ], dtype=np.int32)
+        cv2.fillPoly(bgr, [cap_poly], (96, 134, 158), cv2.LINE_AA)
+        cv2.fillPoly(al, [cap_poly], 255, cv2.LINE_AA)
+        cv2.polylines(bgr, [cap_poly], True, ink, max(2, int(2.6 * scale)), cv2.LINE_AA)
+        visor = np.array([
+            [top_x - hrx * 0.96, top_y + hry * 0.08],
+            [top_x + hrx * 1.18 * (dir_s if abs(yaw) > 0.2 else 1.0), top_y + hry * 0.16],
+            [top_x + hrx * 0.96, top_y + hry * 0.22],
+            [top_x - hrx * 0.96, top_y + hry * 0.18],
+        ], dtype=np.int32)
+        cv2.fillPoly(bgr, [visor], (28, 28, 32), cv2.LINE_AA)
+        cv2.fillPoly(al, [visor], 255, cv2.LINE_AA)
+        cv2.circle(bgr, (int(top_x + yaw * hrx * 0.35), int(top_y - hry * 0.22)), max(4, int(7 * scale)), (72, 198, 244), -1, cv2.LINE_AA)
+    elif hair_style == "cap_backwards":
+        # Bright snapback baseball cap worn backwards
+        dome = (int(top_x), int(top_y - hry * 0.04))
+        cv2.ellipse(bgr, dome, (int(hrx * 1.04), int(hry * 0.50)), -hdeg, 175, 365, (64, 128, 242), -1, cv2.LINE_AA)
+        cv2.ellipse(al, dome, (int(hrx * 1.04), int(hry * 0.50)), -hdeg, 175, 365, 255, -1, cv2.LINE_AA)
+        cv2.ellipse(bgr, dome, (int(hrx * 1.04), int(hry * 0.50)), -hdeg, 175, 365, ink, max(2, int(2.6 * scale)), cv2.LINE_AA)
+        brim_x = int(round(top_x - dir_s * hrx * 1.08))
+        cv2.ellipse(bgr, (brim_x, int(top_y + hry * 0.05)), (int(hrx * 0.58), max(4, int(7 * scale))), -hdeg, 0, 360, (44, 96, 196), -1, cv2.LINE_AA)
+        cv2.ellipse(al, (brim_x, int(top_y + hry * 0.05)), (int(hrx * 0.58), max(4, int(7 * scale))), -hdeg, 0, 360, 255, -1, cv2.LINE_AA)
+        cv2.ellipse(bgr, (brim_x, int(top_y + hry * 0.05)), (int(hrx * 0.58), max(4, int(7 * scale))), -hdeg, 0, 360, ink, max(2, int(2.2 * scale)), cv2.LINE_AA)
 
 
 def render_cinema_actor(char_spec, canvas_w, canvas_h, cx, ground_y, target_h, pose,

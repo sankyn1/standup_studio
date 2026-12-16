@@ -2,7 +2,7 @@
 import re
 
 from .character import Character, list_characters
-from .cinema_scenes import CINEMA_SCENES, MOTION_SPEEDS, VEHICLES, WEATHERS, list_cinema_backgrounds
+from .cinema_scenes import AMBIENT_FX, CINEMA_SCENES, MOTION_SPEEDS, VEHICLES, WEATHERS, list_cinema_backgrounds
 from .dialogue import CAST_COLORS, _PREFIX_RE, _norm, infer_reactions
 from .expressions import NAMES as EXPR_NAMES
 from .script_parse import parse_script
@@ -11,13 +11,13 @@ from .vector_char import list_movie_characters, load_movie_character
 
 _SCENE_HDR_RE = re.compile(r"^(?:={2,}|-{2,}|#{1,3})?\s*SCENE(?:\s+\d+)?\s*(?:[:\-–—]\s*(.*?))?\s*(?:={2,}|-{2,})?\s*$", re.IGNORECASE)
 _META_LINE_RE = re.compile(
-    r"^(TITLE|ASPECT|SUBTITLES|END|LOCATION|TRANSITION|BGM|LAYOUT|MOTION|VEHICLE|WEATHER|BG_SPEED|BG_PROMPT|SFX_VOLUME|BGM_VOLUME)\s*:\s*(.*)$",
+    r"^(TITLE|ASPECT|SUBTITLES|END|LOCATION|TRANSITION|BGM|LAYOUT|MOTION|VEHICLE|WEATHER|FX|BG_SPEED|BG_PROMPT|SFX_VOLUME|BGM_VOLUME)\s*:\s*(.*)$",
     re.IGNORECASE,
 )
 _CAST_HDR_RE = re.compile(r"^CAST\s*:?\s*$", re.IGNORECASE)
 
 _CUE_RE = re.compile(
-    r"\[(cam|enter|exit|scene|bgm|sfx|transition|gesture|action|facing|angle|motion|vehicle|weather)\s*:\s*([A-Za-z0-9_:-]+)\]",
+    r"\[(cam|enter|exit|scene|bgm|sfx|transition|gesture|action|facing|angle|motion|vehicle|weather|fx)\s*:\s*([A-Za-z0-9_,:-]+)\]",
     re.IGNORECASE,
 )
 
@@ -39,8 +39,18 @@ _LOC_ALIAS = {
     "bedroom": "bedroom", "bed": "bedroom", "room": "bedroom",
     "kitchen": "kitchen", "office": "office", "desk": "office",
     "cafe": "cafe", "coffee shop": "cafe", "classroom": "classroom", "school": "classroom",
-    "hospital": "hospital", "courtroom": "courtroom", "court": "courtroom",
+    "hospital": "hospital", "clinic": "hospital", "courtroom": "courtroom", "court": "courtroom",
     "gym": "gym", "call": "phone_call", "phone call": "phone_call", "stage": "stage",
+    "police": "police_station", "police station": "police_station", "thana": "police_station",
+    "wedding": "wedding_mandap", "mandap": "wedding_mandap", "wedding mandap": "wedding_mandap",
+    "shaadi": "wedding_mandap", "dhaba": "dhaba_roadside", "chai dhaba": "dhaba_roadside",
+    "market": "grocery_market", "grocery": "grocery_market", "sabzi": "grocery_market",
+    "metro": "metro_station", "metro station": "metro_station",
+    "podcast": "podcast_studio", "podcast studio": "podcast_studio",
+    "elevator": "elevator", "lift": "elevator",
+    "garden": "garden_patio", "patio": "garden_patio", "lawn": "garden_patio",
+    "mall": "mall_atrium", "shopping mall": "mall_atrium",
+    "barber": "barber_salon", "salon": "barber_salon", "barber shop": "barber_salon",
 }
 
 
@@ -78,6 +88,10 @@ def extract_cinema_cues(text):
             cues["vehicle"] = val
         elif kind == "weather" and val in WEATHERS:
             cues["weather"] = val
+        elif kind == "fx":
+            parts = [p.strip() for p in val.split(",") if p.strip() in AMBIENT_FX]
+            if parts:
+                cues["fx"] = ",".join(parts)
         elif kind == "scene":
             cues["scene"] = _resolve_location(m.group(2))
         elif kind == "transition" and val in _VALID_TRANSITIONS:
@@ -156,7 +170,7 @@ def parse_cinema_dialogue(script_text, cast, tag_map, max_chars=52, breaks=True)
             ch["speaker"] = speaker
             ch["turn_idx"] = turn_idx
             ch["reactions"] = infer_reactions(ch["expr"], ch["text"], listeners, valid_by_char, turn_idx + ci)
-            for key in ("cam", "scene", "bgm", "transition", "gesture", "action", "facing", "angle", "world_motion", "vehicle", "weather"):
+            for key in ("cam", "scene", "bgm", "transition", "gesture", "action", "facing", "angle", "world_motion", "vehicle", "weather", "fx"):
                 if key in cues and ci == 0:
                     ch[key] = cues[key]
             if "actor_motion" in cues and ci == 0:
@@ -208,6 +222,7 @@ def parse_cinema_script(raw_text):
             "motion": "static",
             "vehicle": "none",
             "weather": "clear",
+            "fx": "auto",
             "bg_speed": 1.0,
             "bg_prompt": "",
             "transition": "crossfade",
@@ -269,6 +284,10 @@ def parse_cinema_script(raw_text):
                 cur_scene["vehicle"] = vlow
             elif key == "WEATHER" and vlow in WEATHERS:
                 cur_scene["weather"] = vlow
+            elif key == "FX":
+                parts = [p.strip() for p in vlow.split(",") if p.strip() in AMBIENT_FX]
+                if parts:
+                    cur_scene["fx"] = ",".join(parts)
             elif key == "BG_SPEED":
                 try:
                     cur_scene["bg_speed"] = max(0.25, min(3.0, float(val)))

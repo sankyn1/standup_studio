@@ -203,7 +203,14 @@ TOPIC: [Write your conversation topic here, e.g. "Splitting a dinner bill among 
 
 def build_movie_prompt(engine="en_kokoro"):
     """Prompt tailored for Movie V1 (#movie) screen + chosen audio engine."""
+    from .vector_char import list_movie_characters, load_movie_character
+
     voices, rules, lang_label, (v1, v2) = _engine_voice_and_rules(engine)
+    mv_chars = []
+    for cid in list_movie_characters():
+        vs = load_movie_character(cid)
+        mv_chars.append(f"- {vs['name']}: {vs.get('role') or 'Full-body 2D animated character'}")
+    char_block = "\n".join(mv_chars)
     if engine in ("hi_kokoro", "hi_piper"):
         s1 = (
             "TITLE: सुबह की भागदौड़\n"
@@ -259,10 +266,7 @@ def build_movie_prompt(engine="en_kokoro"):
     return f"""Write a funny 2 to 4 minute multi-scene animated comedy script formatted for Standup Studio Movie V1 auto-import.
 
 MOVIE VECTOR CHARACTERS (mic-free, full-body 2D animated cast — use exact names):
-- Vikram: Sharp, sarcastic older-brother lead in charcoal blazer.
-- Meera: Quick-witted, expressive woman in maroon jacket.
-- Kabir: Young, hyped-up buddy in navy bomber hoodie.
-- Chintu: Deadpan, literal cartoon buddy who asks funny innocent questions.
+{char_block}
 
 {voices}
 - Speed: slow | normal | fast
@@ -303,29 +307,43 @@ def build_cinema_prompt(engine="en_kokoro", cast_ids=None, aspect="16:9"):
     """Prompt tailored for Cinema V2 (#cinema) screen — dynamic cast, expressions, SFX, camera & director plan."""
     from .cinema_parse import _VALID_CAMS
     from .cinema_rig import CINEMA_ACTIONS, CINEMA_ANGLES
+    from .cinema_scenes import AMBIENT_FX
     from .config import load_tag_map
     from . import sfx
     from .vector_char import list_movie_characters, load_movie_character
 
     voices, rules, lang_label, (v1, v2) = _engine_voice_and_rules(engine)
     bgs = list_cinema_backgrounds()
-    builtin_ids = [b["id"] for b in bgs if not b["custom"]]
+    by_cat = {}
+    for b in bgs:
+        if b["custom"]:
+            continue
+        by_cat.setdefault(b.get("category") or "Other", []).append(
+            f"{b['id']} ({b['label']}; auto-fx: {b.get('default_fx') or 'auto'})"
+        )
+    bg_cat_lines = "\n".join(f"- {cat}: " + ", ".join(items) for cat, items in by_cat.items())
     custom_entries = [f"{b['id']} ({b['label']})" for b in bgs if b["custom"]]
     custom_block = (
-        "\n  Custom AI / Uploaded Backgrounds installed right now:\n  - " + "\n  - ".join(custom_entries)
-        if custom_entries else "\n  Custom Backgrounds: (none saved yet — emit BG_PROMPT if you invent a new location!)"
+        "\n- Custom / AI Uploaded Backgrounds: " + ", ".join(custom_entries)
+        if custom_entries else "\n- Custom Backgrounds: (none saved yet — emit BG_PROMPT if you invent a new location!)"
     )
 
-    # Dynamic cast profile list matching selected cast or all vector defaults
-    vec_ids = set(list_movie_characters())
+    # Full live 2D vector library + selected cast on screen
+    vec_ids = list_movie_characters()
+    vec_set = set(vec_ids)
+    all_vec_lines = []
+    for cid in vec_ids:
+        vs = load_movie_character(cid)
+        all_vec_lines.append(f"- {vs['name']}: {vs.get('role') or 'Full-body 2D vector animated cast'}")
+
     chosen_ids = [cid.strip() for cid in (cast_ids or []) if cid and cid.strip()] or ["vikram", "meera", "kabir", "chintu"]
     cast_lines = []
     cast_names = []
     for cid in chosen_ids:
-        if cid in vec_ids:
+        if cid in vec_set:
             vs = load_movie_character(cid)
             cast_names.append(vs["name"])
-            cast_lines.append(f"- {vs['name']}: Full-body 2D vector animated cast (supports walking, running, sitting, sleeping, driving, hand gestures & angles).")
+            cast_lines.append(f"- {vs['name']}: {vs.get('role') or 'Full-body 2D vector animated cast'} (supports walking, running, sitting, sleeping, driving, hand gestures & angles).")
         else:
             from .character import Character
             try:
@@ -343,6 +361,7 @@ def build_cinema_prompt(engine="en_kokoro", cast_ids=None, aspect="16:9"):
     valid_angles = "|".join(CINEMA_ANGLES)
     valid_cams = "|".join(sorted(_VALID_CAMS))
     valid_sfx = "|".join(sorted(sfx.CLIP_FILES.keys()))
+    valid_fx = "|".join(AMBIENT_FX)
 
     if engine in ("hi_kokoro", "hi_piper"):
         s_ex = (
@@ -444,14 +463,17 @@ Do not write dialogue alone — direct the entire visual comedy step by step:
 3. Vary camera framing purposefully across every scene: establish with [cam: wide], converse in [cam: medium] or [cam: twoshot], push in with [cam: closeup] or [cam: reaction] on punchlines — NEVER keep one static shot the whole scene.
 4. Keep characters moving and reacting naturally; finish with a memorable punchline and subscriber outro.
 
-SELECTED CAST ON SCREEN (use exact names):
+SELECTED CAST ON SCREEN (use exact names in this script):
 {chr(10).join(cast_lines)}
+
+FULL 2D CHARACTER LIBRARY IN STANDUP STUDIO (any 2-4 may be cast in CAST:):
+{chr(10).join(all_vec_lines)}
 
 {voices}
 - Speed: slow | normal | fast
 
-AVAILABLE BACKGROUNDS (always match Location -> Story context; reuse from this list first):
-- Built-in Locations: {", ".join(builtin_ids)}{custom_block}
+AVAILABLE BACKGROUNDS BY CATEGORY (always match Location -> Story context; reuse from this library first):
+{bg_cat_lines}{custom_block}
 
 IF YOU NEED A NEW LOCATION NOT IN THE LIST:
 Pick the closest fallback ID for LOCATION AND add:
@@ -462,6 +484,7 @@ SCENE WORLD CONTROLS (include under EVERY === SCENE N: Title ===):
 - MOTION: static | walk_scroll | jog_scroll | run_scroll | sprint_scroll | drive_right | drive_left | train_right | train_left
 - VEHICLE: none | car_sedan | car_suv | auto_rickshaw | bike | bus | train_cabin
 - WEATHER: clear | rain | night | sunset
+- FX: {valid_fx} (living small ambient details — butterflies, flying birds, fireflies, falling petals, rising chai/coffee steam, spinning ceiling fans/clocks/ECG, traffic lights, sparkles, leaves; `auto` picks scene defaults!)
 - BG_SPEED: 1.0 (0.5 slow, 1.5 fast)
 - TRANSITION: crossfade | fade_black | whip_pan | cut
 - BGM: quirky | upbeat | tense | emotional | none
@@ -473,6 +496,7 @@ ONLY USE THESE SUPPORTED TAGS & CUES (never invent unsupported tags or actions):
 - Body & Camera Angles: [angle: {valid_angles}]
 - Vector Actions: [action: {valid_actions}]
 - Camera Shots: [cam: {valid_cams}]
+- Living Micro-Animations: [fx: {valid_fx}] (use e.g. `[fx: butterflies]` in garden/park, `[fx: fireflies]` at night/dhaba, `[fx: sparkles]` / `[fx: petals]` at wedding, `[fx: steam]` at cafe/kitchen)
 - Sound Effects: [sfx: {valid_sfx}]
 
 {rules}

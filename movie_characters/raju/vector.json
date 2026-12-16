@@ -1,0 +1,62 @@
+{
+  "id": "raju",
+  "name": "Raju Delivery",
+  "role": "Fast-talking delivery rider or street vendor with backwards cap",
+  "style": "human",
+  "hair_style": "cap_backwards",
+  "outfit": "tee_backpack",
+  "height_scale": 0.98,
+  "proportions": {
+    "head_rx": 46,
+    "head_ry": 52,
+    "torso_h": 140,
+    "shoulder_w": 48,
+    "hip_w": 35,
+    "upper_arm": 64,
+    "forearm": 61,
+    "thigh": 76,
+    "shin": 76
+  },
+  "palette": {
+    "skin": [
+      128,
+      164,
+      214
+    ],
+    "skin_shadow": [
+      98,
+      130,
+      180
+    ],
+    "hair": [
+      30,
+      26,
+      28
+    ],
+    "shirt": [
+      64,
+      128,
+      242
+    ],
+    "jacket": [
+      64,
+      128,
+      242
+    ],
+    "pants": [
+      58,
+      48,
+      42
+    ],
+    "shoes": [
+      230,
+      234,
+      238
+    ],
+    "ink": [
+      20,
+      18,
+      18
+    ]
+  }
+}

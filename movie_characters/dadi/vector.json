@@ -1,0 +1,64 @@
+{
+  "id": "dadi",
+  "name": "Dadi Maa",
+  "role": "Savage, fearless grandmother with round glasses and silk saree drape",
+  "style": "human",
+  "hair_style": "silver_bun",
+  "outfit": "saree_shawl",
+  "earrings": true,
+  "glasses": "round",
+  "height_scale": 0.9,
+  "proportions": {
+    "head_rx": 47,
+    "head_ry": 52,
+    "torso_h": 132,
+    "shoulder_w": 46,
+    "hip_w": 39,
+    "upper_arm": 58,
+    "forearm": 56,
+    "thigh": 70,
+    "shin": 72
+  },
+  "palette": {
+    "skin": [
+      134,
+      168,
+      212
+    ],
+    "skin_shadow": [
+      104,
+      134,
+      178
+    ],
+    "hair": [
+      216,
+      218,
+      224
+    ],
+    "shirt": [
+      108,
+      198,
+      246
+    ],
+    "jacket": [
+      96,
+      52,
+      168
+    ],
+    "pants": [
+      84,
+      46,
+      152
+    ],
+    "shoes": [
+      54,
+      42,
+      38
+    ],
+    "ink": [
+      20,
+      18,
+      18
+    ]
+  }
+}

@@ -380,6 +380,53 @@ class CinemaDirectorTests(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_expanded_cast_backgrounds_ambient_fx_and_live_prompts(self):
+        from studio import vector_char as VC
+        chars = VC.list_movie_characters()
+        for cid in ("vikram", "meera", "kabir", "chintu", "ramesh", "priya", "dr_sharma", "inspector_rao", "dadi", "raju"):
+            self.assertIn(cid, chars)
+            spec = VC.load_movie_character(cid)
+            pose = CR.pose_at("talk", 0.3, e=0.3, facing=0.4)
+            roi, _, _ = CR.render_cinema_actor(spec, 640, 360, 320, 320, 220, pose, expr="smirk", mouth_h=0.3, return_roi=True)
+            self.assertGreater(float(roi[:, :, 3].max()), 0.5)
+
+        bgs = {b["id"] for b in CS.list_cinema_backgrounds()}
+        self.assertGreaterEqual(len(bgs), 30)
+        for loc in ("hospital", "courtroom", "garden_patio", "wedding_mandap", "dhaba_roadside", "police_station", "podcast_studio", "elevator"):
+            self.assertIn(loc, bgs)
+
+        # Ensure broken hospital/courtroom bug is fixed (distinct from city_street)
+        w_hosp = CS.ParallaxWorld("hospital", 384, 216)
+        w_city = CS.ParallaxWorld("city_street", 384, 216)
+        f_hosp, _ = w_hosp.compose(0.1)
+        f_city, _ = w_city.compose(0.1)
+        self.assertFalse(np.array_equal(f_hosp, f_city))
+
+        # Verify living FX ("butterflies", "fireflies", "none") visibly animate frame & parse `[fx:]`
+        w_gard = CS.ParallaxWorld("garden_patio", 640, 360)
+        base, info_off = w_gard.compose(0.5, fx="none")
+        f_none = w_gard.draw_foreground_fx(base.copy(), 0.5, info_off)
+        _, info_bf = w_gard.compose(0.5, fx="butterflies,petals")
+        f_bf = w_gard.draw_foreground_fx(base.copy(), 0.5, info_bf)
+        self.assertGreater(float(np.abs(f_bf.astype(np.float32) - f_none.astype(np.float32)).mean()), 0.05)
+
+        parsed = CP.parse_cinema_script(
+            "=== SCENE 1: Garden Catchup ===\nLOCATION: garden\nFX: butterflies,birds\n"
+            "Dadi Maa: [laugh] [fx: petals] Look at the butterflies!\n"
+            "Ramesh Uncle: [smug] Classic garden morning!"
+        )
+        self.assertEqual(parsed["scenes"][0]["location"], "garden_patio")
+        self.assertEqual(parsed["scenes"][0]["fx"], "butterflies,birds")
+
+        # Verify live AI prompts surface all new cast, backgrounds, and living FX
+        cin_p = AP.build_cinema_prompt("en_kokoro", ["dadi", "inspector_rao"], "9:16")
+        mov_p = AP.build_movie_prompt("en_kokoro")
+        for expected in ("Dadi Maa", "Ramesh Uncle", "Dr. Sharma", "Inspector Rao", "Raju Delivery"):
+            self.assertIn(expected, cin_p)
+            self.assertIn(expected, mov_p)
+        for token in ("garden_patio", "wedding_mandap", "police_station", "butterflies", "[fx:"):
+            self.assertIn(token, cin_p)
+
 
 if __name__ == "__main__":
     unittest.main()

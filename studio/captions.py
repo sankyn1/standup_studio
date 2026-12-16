@@ -168,6 +168,9 @@ def render_images(out_dir, chunk_texts, end_text="", sign_text="", spoiler_text=
             page.evaluate("b => { document.getElementById('w').innerHTML = b; }", wm_inner)
             page.locator("#w > .wm").screenshot(path=os.path.join(out_dir, "watermark.png"), omit_background=True, animations="disabled")
         browser.close()
+    if word_boxes:
+        with open(os.path.join(out_dir, "word_boxes.json"), "w", encoding="utf-8") as f:
+            json.dump(word_boxes, f)
 
 
 def render_cover_badge(out_png, title_text, eyebrow="NEW EPISODE"):
@@ -191,9 +194,6 @@ def render_cover_badge(out_png, title_text, eyebrow="NEW EPISODE"):
         page.locator("#w > .cover-card").screenshot(path=out_png, omit_background=True, animations="disabled")
         browser.close()
     return out_png
-    if word_boxes:
-        with open(os.path.join(out_dir, "word_boxes.json"), "w", encoding="utf-8") as f:
-            json.dump(word_boxes, f)
 
 
 def load_word_variants(caps_dir, chunk_idx, text, t0, t1, scale_fn=None):

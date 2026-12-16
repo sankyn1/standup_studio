@@ -365,6 +365,7 @@ def render_cinema_movie(project, out_path, *, draft=False, workers=None, progres
             world_motion = sc.get("motion") or "static"
             vehicle = sc.get("vehicle") or "none"
             weather = sc.get("weather") or "clear"
+            fx_mode = sc.get("fx") or "auto"
             bg_speed = float(sc.get("bg_speed", 1.0))
             bgm = sc.get("bgm") or "none"
 
@@ -380,7 +381,7 @@ def render_cinema_movie(project, out_path, *, draft=False, workers=None, progres
             key = _scene_hash(
                 {
                     "location": location, "motion": world_motion, "vehicle": vehicle,
-                    "weather": weather, "bg_speed": bg_speed, "bgm": bgm,
+                    "weather": weather, "fx": fx_mode, "bg_speed": bg_speed, "bgm": bgm,
                     "layout": sc.get("layout", "stage"),
                     "transition": sc.get("transition", "crossfade"),
                     "is_first_scene": idx == 0,
@@ -404,7 +405,7 @@ def render_cinema_movie(project, out_path, *, draft=False, workers=None, progres
             render_cinema_video(
                 wav_path, chunks, timing, cached_mp4,
                 cast=cast_enriched, scene=location, world_motion=world_motion,
-                vehicle=vehicle, weather=weather, bg_speed=bg_speed,
+                vehicle=vehicle, weather=weather, fx=fx_mode, bg_speed=bg_speed,
                 layout=sc.get("layout") or "stage", bgm=bgm,
                 bgm_volume=float(sc.get("bgm_volume", 0.22)),
                 sfx_volume=float(sc.get("sfx_volume", 0.45)),

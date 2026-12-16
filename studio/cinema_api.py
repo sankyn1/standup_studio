@@ -38,6 +38,7 @@ class CinemaSceneModel(BaseModel):
     motion: str = "static"
     vehicle: str = "none"
     weather: str = "clear"
+    fx: str = "auto"
     bg_speed: float = 1.0
     bg_prompt: str = ""
     transition: str = "crossfade"
@@ -102,7 +103,7 @@ def make_cinema_router(jobs, render_lock, speak_lock, default_workers_fn):
         chars = []
         for cid in list_movie_characters():
             vs = load_movie_character(cid)
-            chars.append({"id": cid, "name": vs["name"], "vector": True, "thumb": f"/api/cinema/characters/{cid}/thumb"})
+            chars.append({"id": cid, "name": vs["name"], "role": vs.get("role", ""), "vector": True, "thumb": f"/api/cinema/characters/{cid}/thumb"})
         return {"characters": chars}
 
     @router.get("/api/cinema/characters/{cid}/thumb")
@@ -150,10 +151,11 @@ def make_cinema_router(jobs, render_lock, speak_lock, default_workers_fn):
             raise HTTPException(400, str(e))
 
     @router.get("/api/cinema/backgrounds/{bg_id}/preview")
-    def cinema_bg_preview(bg_id: str, vehicle: str = "none", weather: str = "clear"):
+    def cinema_bg_preview(bg_id: str, vehicle: str = "none", weather: str = "clear", fx: str = "auto"):
         w = CS.ParallaxWorld(bg_id, 384, 216)
-        frame, info = w.compose(0.4, motion="static", vehicle=vehicle, weather=weather)
+        frame, info = w.compose(0.4, motion="static", vehicle=vehicle, weather=weather, fx=fx)
         frame = CS.draw_vehicle_layer(frame, 384, 216, vehicle, info, layer="front")
+        frame = w.draw_foreground_fx(frame, 0.4, info)
         ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 86])
         if not ok:
             raise HTTPException(500, "Failed to encode preview.")

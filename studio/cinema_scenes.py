@@ -21,6 +21,7 @@ CINEMA_SCENES = {
         "default_motion": "drive_right",
         "default_vehicle": "car_sedan",
         "default_weather": "clear",
+        "default_fx": "birds",
         "parallax": True,
     },
     "highway_night": {
@@ -30,6 +31,7 @@ CINEMA_SCENES = {
         "default_motion": "drive_right",
         "default_vehicle": "car_sedan",
         "default_weather": "night",
+        "default_fx": "fireflies",
         "parallax": True,
     },
     "train_window": {
@@ -39,6 +41,7 @@ CINEMA_SCENES = {
         "default_motion": "train_right",
         "default_vehicle": "train_cabin",
         "default_weather": "clear",
+        "default_fx": "birds",
         "parallax": True,
     },
     "train_platform": {
@@ -48,6 +51,17 @@ CINEMA_SCENES = {
         "default_motion": "static",
         "default_vehicle": "none",
         "default_weather": "clear",
+        "default_fx": "birds,steam",
+        "parallax": True,
+    },
+    "metro_station": {
+        "label": "Metro Platform",
+        "category": "Travel & Motion",
+        "indoors": True,
+        "default_motion": "static",
+        "default_vehicle": "none",
+        "default_weather": "clear",
+        "default_fx": "city_life,sparkles",
         "parallax": True,
     },
     "city_street": {
@@ -57,6 +71,7 @@ CINEMA_SCENES = {
         "default_motion": "static",
         "default_vehicle": "none",
         "default_weather": "clear",
+        "default_fx": "city_life,birds",
         "parallax": True,
     },
     "park_jog": {
@@ -66,6 +81,47 @@ CINEMA_SCENES = {
         "default_motion": "jog_scroll",
         "default_vehicle": "none",
         "default_weather": "clear",
+        "default_fx": "butterflies,birds",
+        "parallax": True,
+    },
+    "garden_patio": {
+        "label": "Garden Lawn & Flowers",
+        "category": "City & Outdoor",
+        "indoors": False,
+        "default_motion": "static",
+        "default_vehicle": "none",
+        "default_weather": "clear",
+        "default_fx": "butterflies,birds,petals",
+        "parallax": True,
+    },
+    "wedding_mandap": {
+        "label": "Indian Wedding Venue",
+        "category": "City & Outdoor",
+        "indoors": False,
+        "default_motion": "static",
+        "default_vehicle": "none",
+        "default_weather": "sunset",
+        "default_fx": "petals,sparkles",
+        "parallax": False,
+    },
+    "dhaba_roadside": {
+        "label": "Highway Chai Dhaba",
+        "category": "City & Outdoor",
+        "indoors": False,
+        "default_motion": "static",
+        "default_vehicle": "none",
+        "default_weather": "sunset",
+        "default_fx": "steam,fireflies",
+        "parallax": True,
+    },
+    "grocery_market": {
+        "label": "Grocery & Sabzi Market",
+        "category": "City & Outdoor",
+        "indoors": False,
+        "default_motion": "static",
+        "default_vehicle": "none",
+        "default_weather": "clear",
+        "default_fx": "city_life,birds",
         "parallax": True,
     },
     "beach": {
@@ -75,6 +131,7 @@ CINEMA_SCENES = {
         "default_motion": "static",
         "default_vehicle": "none",
         "default_weather": "clear",
+        "default_fx": "birds,sparkles",
         "parallax": True,
     },
     "rooftop_night": {
@@ -84,6 +141,7 @@ CINEMA_SCENES = {
         "default_motion": "static",
         "default_vehicle": "none",
         "default_weather": "night",
+        "default_fx": "fireflies,sparkles",
         "parallax": True,
     },
     "airport": {
@@ -93,6 +151,7 @@ CINEMA_SCENES = {
         "default_motion": "static",
         "default_vehicle": "none",
         "default_weather": "clear",
+        "default_fx": "birds",
         "parallax": False,
     },
     # --- Indoor & core movie sets ---
@@ -103,6 +162,7 @@ CINEMA_SCENES = {
         "default_motion": "static",
         "default_vehicle": "none",
         "default_weather": "clear",
+        "default_fx": "dust_fan",
         "parallax": False,
     },
     "bedroom": {
@@ -112,6 +172,7 @@ CINEMA_SCENES = {
         "default_motion": "static",
         "default_vehicle": "none",
         "default_weather": "clear",
+        "default_fx": "dust_fan",
         "parallax": False,
     },
     "kitchen": {
@@ -121,6 +182,7 @@ CINEMA_SCENES = {
         "default_motion": "static",
         "default_vehicle": "none",
         "default_weather": "clear",
+        "default_fx": "steam,dust_fan",
         "parallax": False,
     },
     "office": {
@@ -130,6 +192,7 @@ CINEMA_SCENES = {
         "default_motion": "static",
         "default_vehicle": "none",
         "default_weather": "clear",
+        "default_fx": "steam,dust_fan",
         "parallax": False,
     },
     "cafe": {
@@ -139,6 +202,7 @@ CINEMA_SCENES = {
         "default_motion": "static",
         "default_vehicle": "none",
         "default_weather": "clear",
+        "default_fx": "steam,dust_fan",
         "parallax": False,
     },
     "classroom": {
@@ -148,6 +212,7 @@ CINEMA_SCENES = {
         "default_motion": "static",
         "default_vehicle": "none",
         "default_weather": "clear",
+        "default_fx": "dust_fan",
         "parallax": False,
     },
     "hospital": {
@@ -157,6 +222,7 @@ CINEMA_SCENES = {
         "default_motion": "static",
         "default_vehicle": "none",
         "default_weather": "clear",
+        "default_fx": "dust_fan",
         "parallax": False,
     },
     "courtroom": {
@@ -166,6 +232,17 @@ CINEMA_SCENES = {
         "default_motion": "static",
         "default_vehicle": "none",
         "default_weather": "clear",
+        "default_fx": "dust_fan",
+        "parallax": False,
+    },
+    "police_station": {
+        "label": "Police Station",
+        "category": "Indoor",
+        "indoors": True,
+        "default_motion": "static",
+        "default_vehicle": "none",
+        "default_weather": "clear",
+        "default_fx": "dust_fan",
         "parallax": False,
     },
     "gym": {
@@ -175,6 +252,47 @@ CINEMA_SCENES = {
         "default_motion": "static",
         "default_vehicle": "none",
         "default_weather": "clear",
+        "default_fx": "sparkles",
+        "parallax": False,
+    },
+    "podcast_studio": {
+        "label": "Creator Podcast Studio",
+        "category": "Indoor",
+        "indoors": True,
+        "default_motion": "static",
+        "default_vehicle": "none",
+        "default_weather": "night",
+        "default_fx": "sparkles,dust_fan",
+        "parallax": False,
+    },
+    "elevator": {
+        "label": "Stuck Elevator",
+        "category": "Indoor",
+        "indoors": True,
+        "default_motion": "static",
+        "default_vehicle": "none",
+        "default_weather": "clear",
+        "default_fx": "sparkles",
+        "parallax": False,
+    },
+    "mall_atrium": {
+        "label": "Shopping Mall Atrium",
+        "category": "Indoor",
+        "indoors": True,
+        "default_motion": "static",
+        "default_vehicle": "none",
+        "default_weather": "clear",
+        "default_fx": "sparkles,city_life",
+        "parallax": False,
+    },
+    "barber_salon": {
+        "label": "Barber Shop",
+        "category": "Indoor",
+        "indoors": True,
+        "default_motion": "static",
+        "default_vehicle": "none",
+        "default_weather": "clear",
+        "default_fx": "dust_fan",
         "parallax": False,
     },
     "phone_call": {
@@ -184,6 +302,7 @@ CINEMA_SCENES = {
         "default_motion": "static",
         "default_vehicle": "none",
         "default_weather": "clear",
+        "default_fx": "none",
         "parallax": False,
     },
     "stage": {
@@ -193,9 +312,15 @@ CINEMA_SCENES = {
         "default_motion": "static",
         "default_vehicle": "none",
         "default_weather": "clear",
+        "default_fx": "sparkles",
         "parallax": False,
     },
 }
+
+AMBIENT_FX = (
+    "auto", "butterflies", "birds", "fireflies", "petals",
+    "steam", "dust_fan", "city_life", "sparkles", "leaves", "none",
+)
 
 MOTION_SPEEDS = {
     "static": 0.0,
@@ -231,6 +356,7 @@ def list_cinema_backgrounds():
             "default_motion": meta["default_motion"],
             "default_vehicle": meta["default_vehicle"],
             "default_weather": meta["default_weather"],
+            "default_fx": meta.get("default_fx", "auto"),
             "parallax": meta["parallax"],
         })
     os.makedirs(BG_DIR, exist_ok=True)
@@ -257,6 +383,7 @@ def list_cinema_backgrounds():
             "default_motion": meta.get("default_motion", "static"),
             "default_vehicle": meta.get("default_vehicle", "none"),
             "default_weather": meta.get("default_weather", "clear"),
+            "default_fx": meta.get("default_fx", "auto"),
             "parallax": True,
             "prompt": meta.get("prompt", ""),
         })
@@ -626,17 +753,139 @@ def _build_parallax_layers(scene_name, rw, rh):
         _rect(fg_cls, int(0.10 * rw), int(0.86 * rh), int(0.90 * rw), rh, (92, 68, 48, 255))
         _rect(fg_cls, int(0.08 * rw), int(0.84 * rh), int(0.92 * rw), int(0.87 * rh), (128, 96, 68, 255))
         return {"sky": sky, "far": far, "mid": mid, "ground": ground, "fg": fg_cls, "cabin": None, "y_h": 0.68}
+
+    if scene_name == "hospital":
         sky = _make_sky_strip(rw, rh, (230, 236, 230), (212, 224, 214), stars=False, clouds=False)
         D25.add_perspective_floor(sky, int(0.68 * rh), (204, 214, 210), (164, 176, 172), n_planks=10, sheen_cx=0.50)
         _rect(mid, int(0.08 * rw), int(0.10 * rh), int(0.24 * rw), int(0.72 * rh), (186, 214, 184, 255))
-        _rect(mid, int(0.76 * rw), int(0.24 * rh), int(0.92 * rw), int(0.42 * rh), (42, 46, 48, 255))
-        cv2.line(mid, (int(0.78 * rw), int(0.33 * rh)), (int(0.90 * rw), int(0.33 * rh)), (84, 232, 112, 255), max(2, int(3 * m)))
+        _rect(mid, int(0.74 * rw), int(0.22 * rh), int(0.92 * rw), int(0.42 * rh), (42, 46, 48, 255))
         _round_box(mid, int(0.26 * rw), int(0.56 * rh), int(0.74 * rw), int(0.75 * rh), int(10 * m), (235, 240, 244, 255))
+        # Subtle red medical cross emblem on wall
+        _rect(mid, int(0.485 * rw), int(0.14 * rh), int(0.515 * rw), int(0.26 * rh), (72, 72, 220, 255))
+        _rect(mid, int(0.455 * rw), int(0.18 * rh), int(0.545 * rw), int(0.22 * rh), (72, 72, 220, 255))
         return {"sky": sky, "far": far, "mid": mid, "ground": ground, "cabin": None, "y_h": 0.68}
+
+    if scene_name == "courtroom":
         sky = _make_sky_strip(rw, rh, (72, 86, 116), (56, 68, 96), stars=False, clouds=False)
         D25.add_perspective_floor(sky, int(0.68 * rh), (72, 92, 132), (42, 56, 82), n_planks=12, sheen_cx=0.50)
-        _rect(mid, int(0.22 * rw), int(0.50 * rh), int(0.78 * rw), int(0.74 * rh), (64, 92, 134, 255))
-        _rect(mid, int(0.20 * rw), int(0.47 * rh), int(0.80 * rw), int(0.51 * rh), (84, 118, 168, 255))
+        _rect(mid, int(0.22 * rw), int(0.46 * rh), int(0.78 * rw), int(0.74 * rh), (64, 92, 134, 255))
+        _rect(mid, int(0.20 * rw), int(0.43 * rh), int(0.80 * rw), int(0.47 * rh), (84, 118, 168, 255))
+        _round_box(mid, int(0.44 * rw), int(0.15 * rh), int(0.56 * rw), int(0.32 * rh), int(14 * m), (82, 168, 212, 255))
+        return {"sky": sky, "far": far, "mid": mid, "ground": ground, "cabin": None, "y_h": 0.68}
+
+    if scene_name == "garden_patio":
+        sky = _make_sky_strip(rw, rh, (242, 206, 140), (248, 238, 218), stars=False, clouds=True)
+        y_h = int(0.64 * rh)
+        cv2.fillPoly(far, [np.array([[0, y_h], [int(0.3 * rw), int(0.48 * rh)], [int(0.65 * rw), int(0.52 * rh)], [rw, int(0.49 * rh)], [rw, y_h]], np.int32)], (104, 174, 108, 255))
+        # Picket fence + blooming colorful flower bushes
+        _rect(mid, 0, int(0.54 * rh), rw, int(0.56 * rh), (242, 242, 238, 255))
+        for fx in range(int(20 * sx), rw, int(64 * sx)):
+            _rect(mid, fx, int(0.46 * rh), fx + int(22 * sx), y_h, (244, 244, 240, 255))
+        for bx in range(int(70 * sx), rw, int(190 * sx)):
+            cv2.circle(mid, (bx, y_h - int(22 * sy)), int(44 * m), (66, 150, 74, 255), -1, cv2.LINE_AA)
+            for dx_f, dy_f, col_f in ((-18, -26, (92, 126, 248)), (14, -18, (88, 216, 248)), (0, -34, (218, 128, 242))):
+                cv2.circle(mid, (bx + int(dx_f * sx), y_h + int(dy_f * sy)), max(4, int(8 * m)), (*col_f, 255), -1, cv2.LINE_AA)
+        _rect(ground, 0, y_h, rw, rh, (78, 166, 84, 255))
+        return {"sky": sky, "far": far, "mid": mid, "ground": ground, "cabin": None, "y_h": 0.64}
+
+    if scene_name == "wedding_mandap":
+        sky = _make_sky_strip(rw, rh, (124, 96, 178), (156, 138, 232), stars=False, clouds=True)
+        D25.add_perspective_floor(sky, int(0.68 * rh), (62, 54, 138), (40, 34, 96), n_planks=10, sheen_cx=0.50)
+        # Decorative red/gold pillars + marigold garland drapes + warm fairy arch
+        for px in (int(0.16 * rw), int(0.84 * rw)):
+            _rect(mid, px - int(22 * sx), int(0.08 * rh), px + int(22 * sx), int(0.70 * rh), (68, 52, 174, 255))
+            _rect(mid, px - int(26 * sx), int(0.10 * rh), px + int(26 * sx), int(0.16 * rh), (82, 198, 248, 255))
+        for k in range(18):
+            gx = int((0.16 + 0.68 * (k / 17.0)) * rw)
+            gy_g = int((0.14 + 0.08 * math.sin(math.pi * k / 17.0)) * rh)
+            cv2.circle(mid, (gx, gy_g), max(7, int(18 * m)), (68, 176, 248, 255) if k % 2 == 0 else (56, 136, 246, 255), -1, cv2.LINE_AA)
+        return {"sky": sky, "far": far, "mid": mid, "ground": ground, "cabin": None, "y_h": 0.68}
+
+    if scene_name == "dhaba_roadside":
+        sky = _make_sky_strip(rw, rh, (148, 128, 198), (168, 166, 238), stars=False, clouds=True)
+        y_h = int(0.64 * rh)
+        cv2.fillPoly(far, [np.array([[0, y_h], [int(0.28 * rw), int(0.50 * rh)], [int(0.72 * rw), int(0.52 * rh)], [rw, int(0.49 * rh)], [rw, y_h]], np.int32)], (78, 94, 82, 255))
+        # Rustic bamboo shack awning + glowing lantern + chai kettle stove
+        _rect(mid, int(0.12 * rw), int(0.12 * rh), int(0.88 * rw), int(0.24 * rh), (58, 118, 210, 255))
+        for px in (int(0.16 * rw), int(0.84 * rw)):
+            _rect(mid, px - int(8 * sx), int(0.22 * rh), px + int(8 * sx), y_h, (66, 94, 124, 255))
+        _rect(ground, 0, y_h, rw, rh, (92, 108, 126, 255))
+        fg_dh = np.zeros((rh, rw, 4), np.uint8)
+        _round_box(fg_dh, int(0.70 * rw), int(0.78 * rh), int(0.92 * rw), rh, int(10 * m), (78, 92, 118, 255))
+        _round_box(fg_dh, int(0.75 * rw), int(0.70 * rh), int(0.85 * rw), int(0.80 * rh), int(14 * m), (196, 202, 212, 255))
+        return {"sky": sky, "far": far, "mid": mid, "ground": ground, "fg": fg_dh, "cabin": None, "y_h": 0.64}
+
+    if scene_name == "police_station":
+        sky = _make_sky_strip(rw, rh, (174, 186, 196), (148, 162, 174), stars=False, clouds=False)
+        D25.add_perspective_floor(sky, int(0.68 * rh), (128, 136, 144), (92, 98, 106), n_planks=10, sheen_cx=0.50)
+        # Jail bars left + notice board + wall clock + front wooden charge desk
+        _rect(mid, int(0.06 * rw), int(0.18 * rh), int(0.30 * rw), int(0.68 * rh), (62, 66, 72, 255))
+        for bx in range(int(0.09 * rw), int(0.29 * rw), int(0.036 * rw)):
+            _rect(mid, bx, int(0.18 * rh), bx + max(3, int(6 * sx)), int(0.68 * rh), (186, 194, 202, 255))
+        _round_box(mid, int(0.42 * rw), int(0.16 * rh), int(0.70 * rw), int(0.38 * rh), int(8 * m), (132, 96, 62, 255))
+        cv2.circle(mid, (int(0.86 * rw), int(0.22 * rh)), max(12, int(34 * m)), (240, 242, 246, 255), -1, cv2.LINE_AA)
+        fg_pol = np.zeros((rh, rw, 4), np.uint8)
+        _rect(fg_pol, int(0.14 * rw), int(0.84 * rh), int(0.86 * rw), rh, (66, 88, 126, 255))
+        return {"sky": sky, "far": far, "mid": mid, "ground": ground, "fg": fg_pol, "cabin": None, "y_h": 0.68}
+
+    if scene_name == "grocery_market":
+        sky = _make_sky_strip(rw, rh, (240, 204, 146), (246, 236, 218), stars=False, clouds=True)
+        y_h = int(0.66 * rh)
+        for idx_s, sx0 in enumerate(range(int(0.06 * rw), int(0.86 * rw), int(0.28 * rw))):
+            col_aw = (62, 134, 232) if idx_s % 2 == 0 else (76, 168, 86)
+            _rect(mid, sx0, int(0.24 * rh), sx0 + int(0.22 * rw), int(0.35 * rh), (*col_aw, 255))
+            _rect(mid, sx0 + int(0.01 * rw), int(0.35 * rh), sx0 + int(0.21 * rw), y_h, (88, 108, 134, 255))
+            for cr_x in range(sx0 + int(0.03 * rw), sx0 + int(0.19 * rw), int(0.045 * rw)):
+                cv2.circle(mid, (cr_x, int(0.56 * rh)), max(6, int(14 * m)), (64, 198, 244, 255) if cr_x % 2 == 0 else (68, 72, 224, 255), -1, cv2.LINE_AA)
+        _rect(ground, 0, y_h, rw, rh, (108, 114, 124, 255))
+        return {"sky": sky, "far": far, "mid": mid, "ground": ground, "cabin": None, "y_h": 0.66}
+
+    if scene_name == "metro_station":
+        sky = _make_sky_strip(rw, rh, (194, 202, 214), (168, 178, 192), stars=False, clouds=False)
+        D25.add_perspective_floor(sky, int(0.68 * rh), (168, 174, 184), (118, 124, 134), n_planks=12, sheen_cx=0.50)
+        _rect(mid, int(0.12 * rw), int(0.16 * rh), int(0.88 * rw), int(0.26 * rh), (164, 86, 46, 255))
+        _rect(mid, int(0.16 * rw), int(0.29 * rh), int(0.84 * rw), int(0.40 * rh), (232, 236, 242, 255))
+        for dot_x in range(int(0.22 * rw), int(0.80 * rw), int(0.10 * rw)):
+            cv2.circle(mid, (dot_x, int(0.345 * rh)), max(4, int(8 * m)), (64, 192, 92, 255), -1, cv2.LINE_AA)
+        _rect(ground, 0, int(0.68 * rh), rw, int(0.71 * rh), (54, 214, 248, 255))
+        return {"sky": sky, "far": far, "mid": mid, "ground": ground, "cabin": None, "y_h": 0.68}
+
+    if scene_name == "podcast_studio":
+        sky = _make_sky_strip(rw, rh, (54, 34, 62), (34, 22, 42), stars=False, clouds=False)
+        D25.add_perspective_floor(sky, int(0.68 * rh), (48, 36, 56), (26, 20, 34), n_planks=10, sheen_cx=0.50)
+        # Acoustic panels + warm neon rim strips + podcast table foreground
+        for px in range(int(0.12 * rw), int(0.88 * rw), int(0.14 * rw)):
+            _round_box(mid, px, int(0.16 * rh), px + int(0.11 * rw), int(0.56 * rh), int(8 * m), (68, 52, 78, 255))
+        _rect(mid, int(0.40 * rw), int(0.12 * rh), int(0.60 * rw), int(0.20 * rh), (112, 54, 238, 255))
+        fg_pod = np.zeros((rh, rw, 4), np.uint8)
+        _rect(fg_pod, int(0.14 * rw), int(0.84 * rh), int(0.86 * rw), rh, (58, 44, 52, 255))
+        return {"sky": sky, "far": far, "mid": mid, "ground": ground, "fg": fg_pod, "cabin": None, "y_h": 0.68}
+
+    if scene_name == "elevator":
+        sky = _make_sky_strip(rw, rh, (156, 162, 170), (126, 132, 142), stars=False, clouds=False)
+        D25.add_perspective_floor(sky, int(0.70 * rh), (108, 112, 120), (74, 78, 86), n_planks=8, sheen_cx=0.50)
+        _rect(mid, int(0.22 * rw), int(0.14 * rh), int(0.78 * rw), int(0.70 * rh), (176, 182, 190, 255))
+        cv2.line(mid, (int(0.50 * rw), int(0.14 * rh)), (int(0.50 * rw), int(0.70 * rh)), (68, 72, 78, 255), max(3, int(5 * m)))
+        _round_box(mid, int(0.42 * rw), int(0.06 * rh), int(0.58 * rw), int(0.13 * rh), int(6 * m), (36, 40, 44, 255))
+        _rect(mid, int(0.81 * rw), int(0.32 * rh), int(0.88 * rw), int(0.52 * rh), (56, 60, 68, 255))
+        return {"sky": sky, "far": far, "mid": mid, "ground": ground, "cabin": None, "y_h": 0.70}
+
+    if scene_name == "mall_atrium":
+        sky = _make_sky_strip(rw, rh, (236, 226, 212), (218, 212, 206), stars=False, clouds=False)
+        D25.add_perspective_floor(sky, int(0.68 * rh), (222, 216, 208), (174, 170, 164), n_planks=14, sheen_cx=0.50)
+        _rect(mid, int(0.06 * rw), int(0.16 * rh), int(0.94 * rw), int(0.38 * rh), (178, 198, 214, 170))
+        _rect(mid, int(0.06 * rw), int(0.36 * rh), int(0.94 * rw), int(0.39 * rh), (124, 132, 144, 255))
+        for wx in (int(0.12 * rw), int(0.40 * rw), int(0.68 * rw)):
+            _round_box(mid, wx, int(0.44 * rh), wx + int(0.20 * rw), int(0.66 * rh), int(8 * m), (194, 224, 240, 255))
+        return {"sky": sky, "far": far, "mid": mid, "ground": ground, "cabin": None, "y_h": 0.68}
+
+    if scene_name == "barber_salon":
+        sky = _make_sky_strip(rw, rh, (226, 222, 212), (204, 200, 192), stars=False, clouds=False)
+        D25.add_perspective_floor(sky, int(0.68 * rh), (196, 194, 188), (150, 148, 144), n_planks=12, sheen_cx=0.50)
+        for mx in (int(0.16 * rw), int(0.56 * rw)):
+            _round_box(mid, mx, int(0.14 * rh), mx + int(0.28 * rw), int(0.52 * rh), int(10 * m), (236, 232, 218, 255))
+            cv2.rectangle(mid, (mx, int(0.14 * rh)), (mx + int(0.28 * rw), int(0.52 * rh)), (74, 62, 54, 255), max(4, int(8 * m)))
+        _round_box(mid, int(0.88 * rw), int(0.22 * rh), int(0.93 * rw), int(0.48 * rh), int(8 * m), (66, 78, 218, 255))
         return {"sky": sky, "far": far, "mid": mid, "ground": ground, "cabin": None, "y_h": 0.68}
 
     if scene_name == "gym":
@@ -697,8 +946,14 @@ class ParallaxWorld:
                 self._fg_roi = (fg_f, rx, ry)
         rng = np.random.RandomState(99)
         self._rain_seeds = [(rng.uniform(0, rw), rng.uniform(0, rh), rng.uniform(0.6, 1.35)) for _ in range(85)]
+        self._bfly_seeds = [
+            (rng.uniform(0.10 * rw, 0.90 * rw), rng.uniform(0.18 * rh, 0.62 * rh), rng.uniform(0.0, 6.28), rng.uniform(0.8, 1.35),
+             [(70, 184, 255), (242, 198, 68), (218, 118, 248), (112, 232, 178)][k % 4])
+            for k in range(6)
+        ]
+        self._dust_seeds = [(rng.uniform(0.08 * rw, 0.92 * rw), rng.uniform(0.12 * rh, 0.78 * rh), rng.uniform(0.0, 6.28)) for _ in range(18)]
 
-    def compose(self, t, *, motion="static", vehicle="none", weather="clear", bg_speed=1.0):
+    def compose(self, t, *, motion="static", vehicle="none", weather="clear", bg_speed=1.0, fx="auto"):
         """Render the animated background frame at `t` + return `(bg_bgr, motion_info)`."""
         vx = MOTION_SPEEDS.get(motion or "static", 0.0) * float(bg_speed or 1.0)
         dist = vx * t  # px moved; positive motion speeds move world backwards (-dist)
@@ -770,6 +1025,7 @@ class ParallaxWorld:
             "facing_sign": 1.0 if vx >= 0 else -1.0,
             "weather": w_low,
             "vehicle": vehicle or "none",
+            "fx": fx or "auto",
         }
         return bg, info
 
@@ -817,7 +1073,119 @@ class ParallaxWorld:
                 rx = int((rx0 - t * 240.0 * sp) % self.rw)
                 cv2.line(frame, (rx, ry), (rx - int(8 * m), ry + int(22 * m)), (215, 228, 242), max(1, int(1.6 * m)), cv2.LINE_AA)
 
+        # Living micro-animations ("butterflies", "birds", "fireflies", "petals", "steam", "dust_fan", etc.)
+        self._draw_ambient_fx(frame, t, info)
         return frame
+
+    def _active_fx_set(self, info):
+        raw = (info.get("fx") or "auto").strip().lower()
+        if raw == "none":
+            return set()
+        if raw != "auto":
+            return {p.strip() for p in raw.split(",") if p.strip() and p.strip() != "none"}
+        meta = CINEMA_SCENES.get(self.scene_name, {})
+        base = {p.strip() for p in meta.get("default_fx", "").split(",") if p.strip() and p.strip() != "none"}
+        if not base and self.scene_name.startswith("custom:"):
+            base = {"fireflies"} if info.get("weather") == "night" else {"butterflies", "birds"}
+        if info.get("weather") == "night" and "butterflies" in base:
+            base.discard("butterflies")
+            base.add("fireflies")
+        return base
+
+    def _draw_ambient_fx(self, frame, t, info):
+        fx_set = self._active_fx_set(info)
+        if not fx_set:
+            return
+        rw, rh = self.rw, self.rh
+        sx, sy = rw / 1920.0, rh / 1080.0
+        m = min(sx, sy)
+
+        if "birds" in fx_set:
+            for k in range(4):
+                bx = int((0.12 * rw + k * 0.14 * rw + t * (58 + k * 9) * sx) % (rw + 120 * sx) - 60 * sx)
+                by = int((0.13 + 0.04 * (k % 2)) * rh + math.sin(t * 2.2 + k) * 10 * sy)
+                wing = int(round(math.sin(t * 9.0 + k * 1.4) * 7 * sy))
+                sp = max(6, int(14 * m))
+                pts = np.array([[bx - sp, by + wing], [bx, by], [bx + sp, by + wing]], dtype=np.int32)
+                cv2.polylines(frame, [pts], False, (52, 54, 62), max(1, int(2.2 * m)), cv2.LINE_AA)
+
+        if "butterflies" in fx_set:
+            for x0, y0, ph, spd, col in self._bfly_seeds:
+                cx = int((x0 + math.sin(t * 0.95 * spd + ph) * 140 * sx + t * 24 * spd * sx) % rw)
+                cy = int(max(30 * sy, min(rh * 0.72, y0 + math.sin(t * 2.1 * spd + ph) * 44 * sy)))
+                flap = 0.25 + 0.75 * abs(math.sin(t * 14.0 * spd + ph))
+                wr = max(5, int(round(13 * m * flap)))
+                hr = max(4, int(round(10 * m)))
+                ang = int(math.sin(t * 2.0 + ph) * 18)
+                cv2.ellipse(frame, (cx - wr, cy - int(2 * m)), (wr, hr), ang - 22, 0, 360, col, -1, cv2.LINE_AA)
+                cv2.ellipse(frame, (cx + wr, cy - int(2 * m)), (wr, hr), -ang + 22, 0, 360, col, -1, cv2.LINE_AA)
+                cv2.ellipse(frame, (cx - max(3, wr // 2), cy + int(5 * m)), (max(3, int(wr * 0.7)), max(3, int(hr * 0.7))), ang, 0, 360, col, -1, cv2.LINE_AA)
+                cv2.ellipse(frame, (cx + max(3, wr // 2), cy + int(5 * m)), (max(3, int(wr * 0.7)), max(3, int(hr * 0.7))), -ang, 0, 360, col, -1, cv2.LINE_AA)
+                cv2.line(frame, (cx, cy - int(6 * m)), (cx, cy + int(7 * m)), (28, 24, 24), max(2, int(2.4 * m)), cv2.LINE_AA)
+
+        if "fireflies" in fx_set or "sparkles" in fx_set:
+            is_ff = "fireflies" in fx_set
+            for k, (dx, dy, ph) in enumerate(self._dust_seeds[:12]):
+                fx = int((dx + math.sin(t * 1.1 + ph) * 55 * sx) % rw)
+                fy = int((dy + math.cos(t * 0.85 + ph) * 38 * sy) % (rh * 0.78))
+                pulse = 0.35 + 0.65 * max(0.0, math.sin(t * (3.2 if is_ff else 4.6) + ph))
+                r_core = max(2, int(round((3.8 if is_ff else 3.0) * m * pulse)))
+                col_c = (128, 248, 232) if is_ff else (188, 236, 255)
+                cv2.circle(frame, (fx, fy), r_core * 3, (48, 128, 120) if is_ff else (96, 132, 168), 1, cv2.LINE_AA)
+                cv2.circle(frame, (fx, fy), r_core, col_c, -1, cv2.LINE_AA)
+
+        if "petals" in fx_set or "leaves" in fx_set:
+            is_leaf = "leaves" in fx_set
+            for k, (dx, dy, ph) in enumerate(self._dust_seeds[:12]):
+                px = int((dx + math.sin(t * 1.8 + ph) * 48 * sx + t * 28 * sx) % rw)
+                py = int((dy + t * (95 + (k % 3) * 26) * sy) % rh)
+                col_p = (58, 146, 214) if is_leaf else ((92, 122, 244) if k % 2 == 0 else (72, 198, 248))
+                cv2.ellipse(frame, (px, py), (max(4, int(9 * m)), max(2, int(4.5 * m))), int((t * 110 + k * 35) % 360), 0, 360, col_p, -1, cv2.LINE_AA)
+
+        if "steam" in fx_set:
+            anchors = [(0.80 * rw, 0.69 * rh)] if self.scene_name == "dhaba_roadside" else [(0.77 * rw, 0.76 * rh)]
+            for ax, ay in anchors:
+                for k in range(5):
+                    u = (t * 0.75 + k * 0.2) % 1.0
+                    st_x = int(ax + math.sin(u * 6.0 + k) * 14 * sx)
+                    st_y = int(ay - u * 72 * sy)
+                    rad = max(3, int((5 + u * 11) * m))
+                    cv2.circle(frame, (st_x, st_y), rad, (238, 242, 246), max(1, int(2 * m)), cv2.LINE_AA)
+
+        if "city_life" in fx_set:
+            # Alternating traffic/indicator light pulse
+            cyc = int(t * 0.6) % 3
+            sig_col = [(64, 68, 236), (62, 194, 244), (72, 212, 92)][cyc]
+            cv2.circle(frame, (int(0.92 * rw), int(0.32 * rh)), max(5, int(11 * m)), sig_col, -1, cv2.LINE_AA)
+
+        if "dust_fan" in fx_set:
+            # Spinning ceiling fan silhouette top-center + sunlit floating dust motes + live hospital ECG/clock sweep
+            fcx, fcy = int(0.50 * rw), int(0.05 * rh)
+            for b in range(3):
+                ang = t * 8.5 + b * (2.0 * math.pi / 3.0)
+                bx = int(fcx + math.cos(ang) * 95 * sx)
+                by = int(fcy + math.sin(ang) * 16 * sy)
+                cv2.line(frame, (fcx, fcy), (bx, by), (62, 66, 74), max(3, int(6 * m)), cv2.LINE_AA)
+            cv2.circle(frame, (fcx, fcy), max(5, int(10 * m)), (48, 52, 60), -1, cv2.LINE_AA)
+            if self.scene_name in ("office", "classroom", "police_station"):
+                cx_clk = int((0.86 if self.scene_name != "classroom" else 0.90) * rw)
+                cy_clk = int((0.20 if self.scene_name != "police_station" else 0.22) * rh)
+                sec_a = t * 1.4
+                cv2.line(frame, (cx_clk, cy_clk), (int(cx_clk + math.sin(sec_a) * 20 * m), int(cy_clk - math.cos(sec_a) * 20 * m)), (60, 62, 224), max(1, int(2.2 * m)), cv2.LINE_AA)
+            elif self.scene_name == "hospital":
+                mx0, mx1 = int(0.76 * rw), int(0.90 * rw)
+                my = int(0.32 * rh)
+                pts = []
+                for step in range(22):
+                    px_e = int(mx0 + (mx1 - mx0) * (step / 21.0))
+                    phase = (step / 21.0 - (t * 0.9) % 1.0) % 1.0
+                    spike = -int(18 * sy) if 0.08 < phase < 0.14 else (int(12 * sy) if 0.14 <= phase < 0.19 else 0)
+                    pts.append([px_e, my + spike])
+                cv2.polylines(frame, [np.array(pts, dtype=np.int32)], False, (92, 242, 122), max(2, int(2.6 * m)), cv2.LINE_AA)
+            for dx, dy, ph in self._dust_seeds[:8]:
+                mx = int((dx + math.sin(t * 0.5 + ph) * 22 * sx) % rw)
+                my = int((dy + math.cos(t * 0.4 + ph) * 16 * sy) % (rh * 0.72))
+                cv2.circle(frame, (mx, my), max(1, int(2 * m)), (236, 240, 246), -1, cv2.LINE_AA)
 
 
 def _draw_wheel(img, cx, cy, rad, rot_rad, col_tire=(32, 34, 38), col_rim=(196, 202, 212)):

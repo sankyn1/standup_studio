@@ -1,0 +1,64 @@
+{
+  "id": "dr_sharma",
+  "name": "Dr. Sharma",
+  "role": "Deadpan overworked doctor or scientist in white coat and stethoscope",
+  "style": "human",
+  "hair_style": "curly_crop",
+  "outfit": "doctor_coat",
+  "glasses": "rect",
+  "mustache": true,
+  "height_scale": 1.03,
+  "proportions": {
+    "head_rx": 47,
+    "head_ry": 54,
+    "torso_h": 148,
+    "shoulder_w": 51,
+    "hip_w": 37,
+    "upper_arm": 66,
+    "forearm": 62,
+    "thigh": 79,
+    "shin": 79
+  },
+  "palette": {
+    "skin": [
+      136,
+      172,
+      218
+    ],
+    "skin_shadow": [
+      106,
+      138,
+      184
+    ],
+    "hair": [
+      52,
+      46,
+      48
+    ],
+    "shirt": [
+      146,
+      132,
+      54
+    ],
+    "jacket": [
+      240,
+      242,
+      246
+    ],
+    "pants": [
+      136,
+      118,
+      46
+    ],
+    "shoes": [
+      42,
+      42,
+      48
+    ],
+    "ink": [
+      20,
+      18,
+      18
+    ]
+  }
+}

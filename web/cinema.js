@@ -28,6 +28,21 @@
     ["night", "Night Grade"],
     ["rain", "Rainy + Streaks"],
   ];
+  const FX_OPTS = [
+    ["auto", "Auto Living FX"],
+    ["butterflies", "Butterflies"],
+    ["butterflies,birds", "Butterflies + Birds"],
+    ["birds", "Flying Birds"],
+    ["fireflies", "Night Fireflies"],
+    ["petals,sparkles", "Petals + Sparkles"],
+    ["petals", "Falling Petals"],
+    ["steam", "Hot Tea/Coffee Steam"],
+    ["dust_fan", "Fan, Clock & Dust Motes"],
+    ["city_life", "Traffic Signal & City"],
+    ["sparkles", "Warm Sparkles"],
+    ["leaves", "Drifting Leaves"],
+    ["none", "None (Off)"],
+  ];
   const TRANSITIONS = [
     ["crossfade", "Crossfade"],
     ["fade_black", "Fade Black"],
@@ -60,6 +75,9 @@
     ["OTS Shot", "[cam: ots_right] "],
     ["Tracking", "[cam: tracking] "],
     ["Rain", "[weather: rain] "],
+    ["Butterflies", "[fx: butterflies] "],
+    ["Fireflies", "[fx: fireflies] "],
+    ["Petals", "[fx: petals] "],
     ["Phone SFX", "[sfx: phone_ring] "],
     ["Ping", "[sfx: ping] "],
   ];
@@ -152,6 +170,7 @@
         motion: s.motion || "static",
         vehicle: s.vehicle || "none",
         weather: s.weather || "clear",
+        fx: s.fx || "auto",
         bg_speed: Number(s.bg_speed || 1.0),
         bg_prompt: s.bg_prompt || "",
         transition: s.transition || "crossfade",
@@ -453,11 +472,11 @@
 
       const previewImg = el("img", {
         className: "cin-scene-preview",
-        src: `/api/cinema/backgrounds/${encodeURIComponent(sc.location || "city_street")}/preview?vehicle=${encodeURIComponent(sc.vehicle || "none")}&weather=${encodeURIComponent(sc.weather || "clear")}`,
+        src: `/api/cinema/backgrounds/${encodeURIComponent(sc.location || "city_street")}/preview?vehicle=${encodeURIComponent(sc.vehicle || "none")}&weather=${encodeURIComponent(sc.weather || "clear")}&fx=${encodeURIComponent(sc.fx || "auto")}`,
         alt: sc.location || "Scene preview",
       });
       const updatePreview = () => {
-        previewImg.src = `/api/cinema/backgrounds/${encodeURIComponent(sc.location || "city_street")}/preview?vehicle=${encodeURIComponent(sc.vehicle || "none")}&weather=${encodeURIComponent(sc.weather || "clear")}`;
+        previewImg.src = `/api/cinema/backgrounds/${encodeURIComponent(sc.location || "city_street")}/preview?vehicle=${encodeURIComponent(sc.vehicle || "none")}&weather=${encodeURIComponent(sc.weather || "clear")}&fx=${encodeURIComponent(sc.fx || "auto")}`;
       };
 
       const titleIn = el("input", { type: "text", value: sc.name || `Scene ${idx + 1}`, maxlength: 40 });
@@ -519,6 +538,12 @@
       weaSel.value = sc.weather || "clear";
       weaSel.addEventListener("change", () => { sc.weather = weaSel.value; updatePreview(); });
 
+      const fxSel = el("select");
+      FX_OPTS.forEach(([v, lbl]) => fxSel.append(el("option", { value: v, textContent: lbl })));
+      if (!FX_OPTS.some(([v]) => v === (sc.fx || "auto"))) fxSel.append(el("option", { value: sc.fx, textContent: sc.fx }));
+      fxSel.value = sc.fx || "auto";
+      fxSel.addEventListener("change", () => { sc.fx = fxSel.value; updatePreview(); });
+
       const spdSel = el("select");
       [["0.5", "0.5x Slow"], ["1", "1.0x Normal"], ["1.5", "1.5x Fast"], ["2", "2.0x Frantic"]].forEach(([v, l]) => spdSel.append(el("option", { value: v, textContent: l })));
       spdSel.value = String(sc.bg_speed || 1);
@@ -546,6 +571,7 @@
         el("label", { className: "field" }, el("span", { textContent: "Weather" }), weaSel),
       );
       const rowMeta2 = el("div", { className: "mv-scene-meta" },
+        el("label", { className: "field" }, el("span", { textContent: "Living FX" }), fxSel),
         el("label", { className: "field" }, el("span", { textContent: "Scroll Speed" }), spdSel),
         el("label", { className: "field" }, el("span", { textContent: "Music (BGM)" }), bgmSel),
         el("label", { className: "field" }, el("span", { textContent: "Transition" }), trSel),
