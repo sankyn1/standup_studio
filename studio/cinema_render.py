@@ -231,6 +231,10 @@ class CinemaRenderer:
             else:
                 kind = "twoshot" if (idx % 3 != 2) else "medium"
         if kind == "wide":
+            # Keep Frame 0 already moving smoothly (per virality rule: avoid a frozen opening frame)
+            if idx == 0:
+                u0 = _smoothstep((t - ts) / max(0.8, min(1.8, te - ts)))
+                return 1.0 + 0.055 * u0, self.W * 0.5, self.H * (0.45 - 0.015 * u0), kind
             return 1.0, self.W * 0.5, self.H * 0.45, kind
         if kind == "medium":
             return 1.16, _clamp(a.cx, 0.20 * self.W, 0.80 * self.W), a.base_ground_y - a.target_h * 0.58, kind

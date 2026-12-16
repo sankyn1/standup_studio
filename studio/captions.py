@@ -19,8 +19,10 @@ html,body{margin:0;background:transparent}
      color:#130812;padding:4px 18px;border-radius:999px;box-shadow:0 3px 10px rgba(0,0,0,.45)}
 .c{font-family:P,D,'DejaVu Sans',sans-serif;font-weight:800;font-size:58px;line-height:1.3;color:#fff;text-align:center;
    max-width:940px;padding:16px 34px;border-radius:26px;background:rgba(10,8,8,.64);text-shadow:0 3px 0 #000,0 0 12px #000}
+.c.hook{color:#ffd24c;border:3px solid rgba(255,204,51,.55);background:rgba(12,8,8,.78)}
 .cinema{font-family:P,D,'DejaVu Sans',sans-serif;font-weight:800;font-size:38px;line-height:1.35;color:#fff;text-align:center;
    max-width:980px;padding:10px 26px;border-radius:14px;background:rgba(8,8,12,.76);text-shadow:0 2px 4px #000}
+.cinema.hook{color:#ffd24c;border:2px solid rgba(255,204,51,.50)}
 .cinema b{font-weight:800;margin-right:8px}
 .s{font-family:P,D,'DejaVu Sans',sans-serif;font-weight:800;font-size:66px;letter-spacing:8px;color:#ffe9f2;
    text-shadow:0 0 8px #ff4fa3,0 0 22px #ff4fa3,0 0 46px #ff2f8f;border:6px solid #ffd0e6;border-radius:18px;padding:10px 34px;
@@ -50,7 +52,8 @@ _IG_SVG = (
 
 
 def render_images(out_dir, chunk_texts, end_text="", sign_text="", spoiler_text="",
-                  watermark_name="", watermark_handle="", chunk_speakers=None, subtitle_style="reel"):
+                  watermark_name="", watermark_handle="", chunk_speakers=None, subtitle_style="reel",
+                  hook_emphasis=True):
     """Writes c0.png.. c{n-1}.png (+ end.png, sign.png, spoiler.png when text given) into out_dir."""
     try:
         from playwright.sync_api import sync_playwright
@@ -61,7 +64,8 @@ def render_images(out_dir, chunk_texts, end_text="", sign_text="", spoiler_text=
     items = []
     for i, t in enumerate(chunk_texts):
         spk = chunk_speakers[i] if chunk_speakers and i < len(chunk_speakers) else None
-        items.append((f"c{i}", cap_cls, t, spk))
+        cls_i = f"{cap_cls} hook" if (hook_emphasis and i == 0) else cap_cls
+        items.append((f"c{i}", cls_i, t, spk))
     if end_text.strip():
         items.append(("end", cap_cls, end_text, None))
     if sign_text.strip():
@@ -76,9 +80,9 @@ def render_images(out_dir, chunk_texts, end_text="", sign_text="", spoiler_text=
             raise RuntimeError("Chromium is missing. Run once: playwright install chromium") from e
         page = browser.new_page(viewport={"width": 1080, "height": 400}, device_scale_factor=1)
         for name, cls, text, spk in items:
-            if cls == "cinema" and spk:
+            if cls.startswith("cinema") and spk:
                 sname, scol = spk
-                body = (f"<div class='cinema'><b style='color:{html.escape(scol)}'>"
+                body = (f"<div class='{cls}'><b style='color:{html.escape(scol)}'>"
                         f"{html.escape(sname)}:</b>{html.escape(text)}</div>")
             elif spk:
                 sname, scol = spk

@@ -18,6 +18,15 @@ _RAW_CUE_RE = re.compile(
     r"\[([a-zA-Z0-9_-]+)\s*:\s*([^\]]*)\]",
     re.IGNORECASE,
 )
+_FILLER_OPENERS = (
+    "hi guys", "hello guys", "hello everyone", "hey guys", "welcome back",
+    "today we", "today i want to", "aaj hum", "नमस्कार दोस्तों", "हेलो दोस्तों",
+)
+_AI_TELL_RE = re.compile(
+    r"(let's dive in|here's the thing|here is what you need to know|the real question is|"
+    r"truth bomb|game changer|not just .{1,30} but |it's not .{1,30}, it's )",
+    re.IGNORECASE,
+)
 
 
 def clean_cinema_script(raw_text):
@@ -247,6 +256,40 @@ def audit_cinema_project(proj):
     if total_turns and total_est_dur < 6.0:
         add("suggestion", "scene_duration", f"Estimated total dialogue duration is very short (~{total_est_dur:.1f}s).", "Consider adding setup/punchline exchanges.")
 
+    # 13-15: Content & Virality Audit Checks (Virality, Viral-Hook-Writer, Humanizer, On-Screen-Text)
+    if scenes:
+        first_script = (scenes[0].get("script") or "").strip()
+        first_lines = [ln.strip() for ln in first_script.splitlines() if ln.strip()]
+        if first_lines:
+            l0_clean = re.sub(r"\[[^\]]*\]", "", _PREFIX_RE.sub(r"\2", first_lines[0])).strip()
+            l0_low = l0_clean.lower()
+            w_cnt = len(l0_clean.split())
+            if any(op in l0_low for op in _FILLER_OPENERS):
+                add("warning", "hook_virality", "Scene 1 line 1 opens with a generic greeting ('Hi guys' / filler). Viewers decide in 0-3s.", "Open straight into conflict, a bold claim, or a visual surprise on Frame 0.", 0)
+            elif w_cnt > 14:
+                add("suggestion", "hook_virality", f"Opening hook has {w_cnt} words; hooks under 12 spoken words punch harder in the first 3 seconds.", "Tighten Scene 1 line 1 so the payoff lands within 1.5s.", 0)
+
+        all_clean_spoken = []
+        long_chunks = 0
+        ai_hits = []
+        for s_i, sc in enumerate(scenes):
+            for ln in (sc.get("script") or "").splitlines():
+                txt = re.sub(r"\[[^\]]*\]", "", _PREFIX_RE.sub(r"\2", ln)).strip()
+                if not txt:
+                    continue
+                all_clean_spoken.append(txt)
+                if len(txt.split()) > 14:
+                    long_chunks += 1
+                m_ai = _AI_TELL_RE.search(txt)
+                if m_ai:
+                    ai_hits.append(f"S{s_i + 1}: '{m_ai.group(0).strip()}'")
+        if ai_hits:
+            add("suggestion", "humanizer_voice", f"Detected generic AI writing tells ({', '.join(ai_hits[:2])}).", "Rewrite in punchy, natural spoken comedy without staged openers or Not-X-but-Y phrasing.")
+        if long_chunks > 2:
+            add("suggestion", "mute_readability", f"{long_chunks} dialogue lines exceed ~14 words; shorter punchy lines read faster for mute viewers.", "Split long speeches into snappy 7-12 word exchanges.")
+        if not (proj.get("end_text") or "").strip():
+            add("suggestion", "mute_readability", "End CTA / subscribe card (`end_text`) is empty.", "Add a crisp CTA such as 'Comment WORD or Follow @micd.own for Part 2!'.")
+
     crit_n = sum(1 for x in issues if x["severity"] == "critical")
     warn_n = sum(1 for x in issues if x["severity"] == "warning")
     sug_n = sum(1 for x in issues if x["severity"] == "suggestion")
@@ -284,6 +327,9 @@ def audit_cinema_project(proj):
         _chk("10. Scene duration & pacing", ["scene_duration", "scene_structure"]),
         _chk("11. Transition variety", ["transitions"]),
         _chk("12. Movement & vector actions", ["character_movement"]),
+        _chk("13. First-3s Hook & retention", ["hook_virality"]),
+        _chk("14. Humanizer natural dialogue", ["humanizer_voice"]),
+        _chk("15. Mute captions & CTA payoff", ["mute_readability"]),
     ]
 
     return {

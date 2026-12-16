@@ -1,6 +1,20 @@
-"""Shared AI Script Prompt generators tailored per Standup Studio screen and local audio engine."""
+"""Shared AI Script Prompt generators tailored per Standup Studio screen, local audio engine & Virality/Humanizer skills."""
 from .cinema_scenes import list_cinema_backgrounds
 from .voxcpm_bridge import list_voxcpm_voices
+
+_CONTENT_DIRECTOR_RULES = (
+    "VIRALITY, RETENTION & HUMANIZER RULES (for scroll-stopping Reels & Movies):\n"
+    "1. FIRST 3 SECONDS HOOK (Virality Rule): Line 1 MUST be <= 12 words and drop viewers straight into tension, an absurd problem, or a bold claim — NEVER start with 'Hi guys', 'Hello everyone', or 'Aaj hum baat karenge'.\n"
+    "2. OPEN LOOP & RE-HOOK (Going Viral): Open an unsolved question/stakes in Turn 1, escalate with a mid-script twist (~halfway), hold the biggest punchline for the ending, and pay it off cleanly.\n"
+    "3. HUMANIZER NATURAL SPEECH: Write crisp, spoken human comedy — zero AI clichés ('Let\\'s dive in', 'Here\\'s the thing', 'Not X, but Y', forced rule-of-three padding, or chatbot transitions).\n"
+    "4. MUTE-FIRST PUNCH: Keep every caption beat short (6-14 words) and pair every spoken beat with a matching visual reaction, expression, or camera shot.\n"
+)
+_IG_POST_KIT_FOOTER = (
+    "\nALSO PROVIDE BELOW (OUTSIDE the ```text block so one-click import stays clean):\n"
+    "1. 3 A/B Hook Alternatives (under 10 words each + 3-word mute visual overlay)\n"
+    "2. Instagram Caption (strong curiosity line 1 + 2 short lines + 1 clear CTA for @micd.own)\n"
+    "3. First Comment: 12 tiered hashtags (3 broad, 5 mid, 4 niche) + 1 comment-bait question"
+)
 
 PROMPT_ENGINES = (
     ("en_kokoro", "English (Kokoro 82M)"),
@@ -128,10 +142,12 @@ SCREEN FORMAT RULES (IMPORTANT — SOLO REEL FORMAT):
 
 {rules}
 
+{_CONTENT_DIRECTOR_RULES}
 EXAMPLE OUTPUT FORMAT ({lang_label}):
 ```text
 {ex}
 ```
+{_IG_POST_KIT_FOOTER}
 
 TOPIC: [Write your comedy bit topic here, e.g. "Work from home excuses" or "First day at the gym"]"""
 
@@ -175,10 +191,12 @@ SCREEN FORMAT RULES (IMPORTANT — CONVERSATION SCREEN):
 
 {rules}
 
+{_CONTENT_DIRECTOR_RULES}
 EXAMPLE OUTPUT FORMAT ({lang_label}):
 ```text
 {ex}
 ```
+{_IG_POST_KIT_FOOTER}
 
 TOPIC: [Write your conversation topic here, e.g. "Splitting a dinner bill among friends"]"""
 
@@ -263,6 +281,7 @@ INLINE CUES:
 
 {rules}
 
+{_CONTENT_DIRECTOR_RULES}
 REQUIRED OUTPUT FORMAT (put everything inside ONE ```text code block, {lang_label}):
 ```text
 {s1}
@@ -276,6 +295,7 @@ LAYOUT: stage
 ```
 
 Create 3 to 5 connected comedy scenes (25–40 dialogue turns total).
+{_IG_POST_KIT_FOOTER}
 TOPIC: [Write your episode topic here]"""
 
 
@@ -457,6 +477,7 @@ ONLY USE THESE SUPPORTED TAGS & CUES (never invent unsupported tags or actions):
 
 {rules}
 
+{_CONTENT_DIRECTOR_RULES}
 FINAL SELF-REVIEW BEFORE OUTPUTTING:
 - Separate scene metadata (`LOCATION:`, `MOTION:`, `VEHICLE:`, `TRANSITION:`), `<Speaker>:`, `[tags/cues]`, and spoken text cleanly.
 - Zero stage directions inside spoken words, zero invalid tags, zero duplicate consecutive lines, and crisp 1-2 sentence dialogue lines ready to auto-import.
@@ -467,4 +488,5 @@ REQUIRED OUTPUT FORMAT (put everything inside ONE ```text code block, {lang_labe
 ```
 
 Create 3 to 5 connected comedy scenes (25–36 dialogue turns total).
+{_IG_POST_KIT_FOOTER}
 TOPIC: [Write your movie topic here]"""

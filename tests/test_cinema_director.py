@@ -10,7 +10,9 @@ import numpy as np
 from fastapi.testclient import TestClient
 
 import app as web_app
+from studio import ai_prompts as AP
 from studio import audio as A
+from studio import captions as CAP
 from studio import cinema as CIN
 from studio import cinema_audit as CA
 from studio import cinema_parse as CP
@@ -86,7 +88,7 @@ class CinemaDirectorTests(unittest.TestCase):
         rep = CA.audit_cinema_project(proj)
         self.assertGreaterEqual(rep["summary"]["critical"], 2)
         self.assertGreaterEqual(rep["summary"]["warning"], 5)
-        self.assertEqual(len(rep["checks"]), 12)
+        self.assertEqual(len(rep["checks"]), 15)
         self.assertFalse(rep["summary"]["passed"])
         cats = {it["category"] for it in rep["issues"]}
         self.assertIn("background", cats)
@@ -170,17 +172,80 @@ class CinemaDirectorTests(unittest.TestCase):
             self.assertTrue(os.path.isfile(out_mp4))
             self.assertGreater(os.path.getsize(out_mp4), 25_000)
 
-            # Inspect decoded video frame cleanly with OpenCV
+            # Inspect decoded video frames (Frame 0 + Frame 10) cleanly with OpenCV
             cap = cv2.VideoCapture(out_mp4)
             ok, frame = cap.read()
+            frame10 = None
+            for _ in range(10):
+                ok_n, fn = cap.read()
+                if ok_n:
+                    frame10 = fn
             cap.release()
             self.assertTrue(ok)
+            self.assertIsNotNone(frame10)
+            self.assertGreater(float(np.mean(np.abs(frame.astype(np.float32) - frame10.astype(np.float32)))), 0.5)
             self.assertEqual(frame.shape[0], 720)
             self.assertEqual(frame.shape[1], 1280)
             cv2.imwrite(
                 r"C:\Users\MTPC-384\.gemini\antigravity\brain\49439c88-300c-45ea-8b9c-12ac5bcd308b\scratch\director_e2e_frame.png",
                 frame,
             )
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_content_skills_audit_prompts_hook_captions_and_frame0_motion(self):
+        # 1. All 4 AI prompt builders include humanizer + 3s hook rules + IG kit outside code block
+        for fn in (
+            lambda: AP.build_standup_prompt("en_kokoro"),
+            lambda: AP.build_conversation_prompt("en_kokoro", ["Mic Bhai", "Mic Didi"]),
+            lambda: AP.build_movie_prompt("en_kokoro"),
+            lambda: AP.build_cinema_prompt("en_kokoro", ["vikram", "meera"], "9:16"),
+        ):
+            p = fn()
+            self.assertIn("FIRST 3 SECONDS HOOK", p)
+            self.assertIn("3 A/B Hook", p)
+
+        # 2. Checks 13-15 catch filler opener, AI tells, and empty end CTA
+        proj = {
+            "id": "content_audit",
+            "aspect": "16:9",
+            "end_text": "",
+            "cast": [{"char": "vikram", "voice": "kokoro:am_adam", "speed": "normal", "vector": True}],
+            "scenes": [{
+                "name": "Filler Open",
+                "location": "office",
+                "motion": "static",
+                "vehicle": "none",
+                "transition": "whip_pan",
+                "script": (
+                    "Vikram: [deadpan] [cam: wide] Hi guys welcome back to another episode.\n"
+                    "Vikram: [smug] [cam: closeup] Let's dive in! It wasn't just traffic, it was chaos."
+                ),
+            }],
+        }
+        rep = CA.audit_cinema_project(proj)
+        self.assertEqual(len(rep["checks"]), 15)
+        cats = {it["category"] for it in rep["issues"]}
+        self.assertIn("hook_virality", cats)
+        self.assertIn("humanizer_voice", cats)
+        self.assertIn("mute_readability", cats)
+
+        # 3. Captions render_images hook_emphasis produces amber border/color highlight on c0.png
+        tmp = tempfile.mkdtemp(prefix="cap_hook_")
+        try:
+            CAP.render_images(tmp, ["STOP SCROLLING NOW", "Next line normal white"], hook_emphasis=True)
+            p0 = os.path.join(tmp, "c0.png")
+            p1 = os.path.join(tmp, "c1.png")
+            self.assertTrue(os.path.isfile(p0))
+            self.assertTrue(os.path.isfile(p1))
+            img0 = cv2.imread(p0, cv2.IMREAD_UNCHANGED)
+            img1 = cv2.imread(p1, cv2.IMREAD_UNCHANGED)
+            self.assertIsNotNone(img0)
+            self.assertIsNotNone(img1)
+            # BGR channels: c0 amber (#ffd24c / #ffcc33) has higher R than B on opaque pixels
+            vis0 = img0[img0[:, :, 3] > 20]
+            vis1 = img1[img1[:, :, 3] > 20]
+            self.assertGreater(float(vis0[:, 2].mean() - vis0[:, 0].mean()), float(vis1[:, 2].mean() - vis1[:, 0].mean()))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
