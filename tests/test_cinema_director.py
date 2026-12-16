@@ -249,6 +249,39 @@ class CinemaDirectorTests(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_module1_roi_compositing_static_cache_and_encoder_selection(self):
+        vikram = load_movie_character("vikram")
+        pose = CR.pose_at("talk", 0.35, e=0.4, facing=0.4)
+        full = CR.render_cinema_actor(vikram, 640, 360, 220, 330, 250, pose, expr="smug", mouth_h=0.3, return_roi=False)
+        roi, rx0, ry0 = CR.render_cinema_actor(vikram, 640, 360, 220, 330, 250, pose, expr="smug", mouth_h=0.3, return_roi=True)
+        self.assertLess(roi.shape[0] * roi.shape[1], full.shape[0] * full.shape[1])
+
+        bg_a = np.full((360, 640, 3), 120, dtype=np.uint8)
+        bg_b = bg_a.copy()
+        CRD._overlay_rgba_f32(bg_a, full)
+        CRD._overlay_roi_cam(bg_b, roi, rx0, ry0)
+        self.assertTrue(np.array_equal(bg_a, bg_b))
+
+        w = CS.ParallaxWorld("office", 640, 360)
+        f1, _ = w.compose(0.1, motion="static", weather="clear")
+        f2, _ = w.compose(1.8, motion="static", weather="clear")
+        self.assertIn("clear", w._static_cache)
+        self.assertTrue(np.array_equal(f1, f2))
+        fg_roi = w.foreground_roi()
+        self.assertIsNotNone(fg_roi)
+        self.assertLess(fg_roi[0].shape[0], 360)
+
+        prev_env = os.environ.get("STANDUP_CPU_ENCODE")
+        try:
+            os.environ["STANDUP_CPU_ENCODE"] = "1"
+            args_cpu = CRD._cinema_encoder_args(A.ffmpeg_exe(), "hd")
+            self.assertIn("libx264", args_cpu)
+        finally:
+            if prev_env is None:
+                os.environ.pop("STANDUP_CPU_ENCODE", None)
+            else:
+                os.environ["STANDUP_CPU_ENCODE"] = prev_env
+
 
 if __name__ == "__main__":
     unittest.main()

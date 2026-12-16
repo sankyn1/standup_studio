@@ -350,9 +350,16 @@ def _round_box(img, x0, y0, x1, y1, r, color):
 def _blend_rgba(dst_bgr, overlay_bgra):
     if overlay_bgra is None:
         return dst_bgr
-    a = overlay_bgra[:, :, 3:4].astype(np.float32) * (1.0 / 255.0)
-    out = dst_bgr.astype(np.float32) * (1.0 - a) + overlay_bgra[:, :, :3].astype(np.float32) * a
-    return np.clip(out, 0, 255).astype(np.uint8)
+    al_u8 = overlay_bgra[:, :, 3]
+    row_nz = np.flatnonzero(np.any(al_u8, axis=1))
+    if not len(row_nz):
+        return dst_bgr
+    y0, y1 = int(row_nz[0]), int(row_nz[-1]) + 1
+    out = dst_bgr.copy()
+    a = al_u8[y0:y1, :, None].astype(np.float32) * (1.0 / 255.0)
+    blended = out[y0:y1].astype(np.float32) * (1.0 - a) + overlay_bgra[y0:y1, :, :3].astype(np.float32) * a
+    out[y0:y1] = np.clip(blended, 0, 255).astype(np.uint8)
+    return out
 
 
 def _shift_x(arr, dx_px):
@@ -676,6 +683,18 @@ class ParallaxWorld:
         self.rw = rw
         self.rh = rh
         self.layers = _build_parallax_layers(scene_name, rw, rh)
+        self._static_cache = {}
+        self._fg_roi = None
+        fg = self.layers.get("fg")
+        if fg is not None:
+            rx, ry, rw_bb, rh_bb = cv2.boundingRect(fg[:, :, 3])
+            if rw_bb > 0 and rh_bb > 0:
+                crop = fg[ry:ry + rh_bb, rx:rx + rw_bb]
+                al = crop[:, :, 3:4].astype(np.float32) * (1.0 / 255.0)
+                fg_f = np.empty((rh_bb, rw_bb, 4), dtype=np.float32)
+                fg_f[:, :, :3] = crop[:, :, :3].astype(np.float32) * al
+                fg_f[:, :, 3:4] = al
+                self._fg_roi = (fg_f, rx, ry)
         rng = np.random.RandomState(99)
         self._rain_seeds = [(rng.uniform(0, rw), rng.uniform(0, rh), rng.uniform(0.6, 1.35)) for _ in range(85)]
 
@@ -684,33 +703,54 @@ class ParallaxWorld:
         vx = MOTION_SPEEDS.get(motion or "static", 0.0) * float(bg_speed or 1.0)
         dist = vx * t  # px moved; positive motion speeds move world backwards (-dist)
         shift_dir = -dist
-
-        sky = self.layers["sky"]
-        if "custom_raw" in self.layers and abs(vx) > 1.0:
-            raw = self.layers["custom_raw"]
-            # Continuous wrap scroll across custom panoramic image!
-            s = int(round(shift_dir)) % raw.shape[1]
-            rolled = np.roll(raw, s, axis=1)
-            bg = rolled[:self.rh, :self.rw].copy()
-        else:
-            bg = _shift_x(sky, shift_dir * 0.05).copy()
-            if np.any(self.layers["far"][:, :, 3]):
-                bg = _blend_rgba(bg, _shift_x(self.layers["far"], shift_dir * 0.25))
-            if np.any(self.layers["ground"][:, :, 3]):
-                bg = _blend_rgba(bg, _shift_x(self.layers["ground"], shift_dir * 1.35))
-            if np.any(self.layers["mid"][:, :, 3]):
-                bg = _blend_rgba(bg, _shift_x(self.layers["mid"], shift_dir * 0.75))
-
-        # Apply atmospheric weather/time grade on the outdoor world
         w_low = (weather or "clear").lower()
-        if w_low == "sunset":
-            grade = np.array([0.84, 0.96, 1.18], np.float32)
-            bg = np.clip(bg.astype(np.float32) * grade, 0, 255).astype(np.uint8)
-        elif w_low == "night" and self.scene_name not in ("highway_night", "rooftop_night"):
-            grade = np.array([0.78, 0.62, 0.56], np.float32)
-            bg = np.clip(bg.astype(np.float32) * grade, 0, 255).astype(np.uint8)
-        elif w_low == "rain":
-            bg = np.clip(bg.astype(np.float32) * 0.80, 0, 255).astype(np.uint8)
+
+        if abs(vx) < 0.01:
+            if w_low not in self._static_cache:
+                sky = self.layers["sky"]
+                bg = sky.copy()
+                if np.any(self.layers["far"][:, :, 3]):
+                    bg = _blend_rgba(bg, self.layers["far"])
+                if np.any(self.layers["ground"][:, :, 3]):
+                    bg = _blend_rgba(bg, self.layers["ground"])
+                if np.any(self.layers["mid"][:, :, 3]):
+                    bg = _blend_rgba(bg, self.layers["mid"])
+                if w_low == "sunset":
+                    grade = np.array([0.84, 0.96, 1.18], np.float32)
+                    bg = np.clip(bg.astype(np.float32) * grade, 0, 255).astype(np.uint8)
+                elif w_low == "night" and self.scene_name not in ("highway_night", "rooftop_night"):
+                    grade = np.array([0.78, 0.62, 0.56], np.float32)
+                    bg = np.clip(bg.astype(np.float32) * grade, 0, 255).astype(np.uint8)
+                elif w_low == "rain":
+                    bg = np.clip(bg.astype(np.float32) * 0.80, 0, 255).astype(np.uint8)
+                self._static_cache[w_low] = bg
+            bg = self._static_cache[w_low].copy()
+        else:
+            sky = self.layers["sky"]
+            if "custom_raw" in self.layers and abs(vx) > 1.0:
+                raw = self.layers["custom_raw"]
+                # Continuous wrap scroll across custom panoramic image!
+                s = int(round(shift_dir)) % raw.shape[1]
+                rolled = np.roll(raw, s, axis=1)
+                bg = rolled[:self.rh, :self.rw].copy()
+            else:
+                bg = _shift_x(sky, shift_dir * 0.05).copy()
+                if np.any(self.layers["far"][:, :, 3]):
+                    bg = _blend_rgba(bg, _shift_x(self.layers["far"], shift_dir * 0.25))
+                if np.any(self.layers["ground"][:, :, 3]):
+                    bg = _blend_rgba(bg, _shift_x(self.layers["ground"], shift_dir * 1.35))
+                if np.any(self.layers["mid"][:, :, 3]):
+                    bg = _blend_rgba(bg, _shift_x(self.layers["mid"], shift_dir * 0.75))
+
+            # Apply atmospheric weather/time grade on the outdoor world
+            if w_low == "sunset":
+                grade = np.array([0.84, 0.96, 1.18], np.float32)
+                bg = np.clip(bg.astype(np.float32) * grade, 0, 255).astype(np.uint8)
+            elif w_low == "night" and self.scene_name not in ("highway_night", "rooftop_night"):
+                grade = np.array([0.78, 0.62, 0.56], np.float32)
+                bg = np.clip(bg.astype(np.float32) * grade, 0, 255).astype(np.uint8)
+            elif w_low == "rain":
+                bg = np.clip(bg.astype(np.float32) * 0.80, 0, 255).astype(np.uint8)
 
         # Gentle suspension bounce for moving vehicles / train
         bob_px = 0.0
@@ -739,6 +779,10 @@ class ParallaxWorld:
         if fg is not None and np.any(fg[:, :, 3]):
             return fg
         return None
+
+    def foreground_roi(self, t=0.0):
+        """Return `(premult_fg_f32, x0, y0)` cropped tightly to foreground props, or None."""
+        return self._fg_roi
 
     def draw_foreground_fx(self, frame, t, info):
         """Apply train cabin interior, weather rain streaks, and high-speed foreground blur."""

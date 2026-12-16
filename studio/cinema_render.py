@@ -60,6 +60,80 @@ def _overlay_rgba_f32(dst_u8, layer_f32, x0=0, y0=0):
     return dst_u8
 
 
+def _overlay_roi_cam(dst_u8, layer_f32, x0, y0, M_cam=None):
+    """Composite premultiplied float32 BGRA ROI onto `dst_u8`, warping only its tight bbox if `M_cam` is set."""
+    if layer_f32 is None or layer_f32.size == 0:
+        return dst_u8
+    if M_cam is None:
+        return _overlay_rgba_f32(dst_u8, layer_f32, x0, y0)
+    z1 = float(M_cam[0, 0])
+    tx = float(M_cam[0, 2])
+    ty = float(M_cam[1, 2])
+    lh, lw = layer_f32.shape[:2]
+    fh, fw = dst_u8.shape[:2]
+    dx0 = max(0, int(math.floor(z1 * x0 + tx)) - 2)
+    dy0 = max(0, int(math.floor(z1 * y0 + ty)) - 2)
+    dx1 = min(fw, int(math.ceil(z1 * (x0 + lw) + tx)) + 2)
+    dy1 = min(fh, int(math.ceil(z1 * (y0 + lh) + ty)) + 2)
+    dw, dh = dx1 - dx0, dy1 - dy0
+    if dw <= 0 or dh <= 0:
+        return dst_u8
+    M_roi = np.array(
+        [[z1, 0.0, z1 * x0 + tx - dx0], [0.0, z1, z1 * y0 + ty - dy0]],
+        dtype=np.float32,
+    )
+    warped = cv2.warpAffine(layer_f32, M_roi, (dw, dh), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
+    return _overlay_rgba_f32(dst_u8, warped, dx0, dy0)
+
+
+def _ground_shadow_cam(frame, cx, gy, rx, ry, intensity, lift_px, M_cam=None):
+    """Draw a 2.5D ground contact shadow directly onto `frame` (uint8), transformed by `M_cam` if active."""
+    if M_cam is not None:
+        z1 = float(M_cam[0, 0])
+        cx = cx * z1 + float(M_cam[0, 2])
+        gy = gy * z1 + float(M_cam[1, 2])
+        rx *= z1
+        ry *= z1
+        lift_px *= z1
+    D25.draw_ground_shadow(frame, cx, gy, rx, ry, intensity=intensity, lift_px=lift_px)
+
+
+_QSV_PROBE = {}
+
+
+def _cinema_encoder_args(ff, quality="hd"):
+    """Select hardware `h264_qsv` when available on this host, else fast `libx264`."""
+    if os.environ.get("STANDUP_CPU_ENCODE") == "1":
+        use_qsv = False
+    elif ff in _QSV_PROBE:
+        use_qsv = _QSV_PROBE[ff]
+    else:
+        try:
+            r = subprocess.run(
+                [ff, "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=128x128:d=0.05",
+                 "-c:v", "h264_qsv", "-preset", "faster", "-global_quality", "19", "-pix_fmt", "yuv420p",
+                 "-f", "null", "-"],
+                capture_output=True, text=True, timeout=6,
+            )
+            use_qsv = (r.returncode == 0)
+        except Exception:
+            use_qsv = False
+        _QSV_PROBE[ff] = use_qsv
+    if use_qsv:
+        return [
+            "-c:v", "h264_qsv",
+            "-preset", "veryfast" if quality == "draft" else "faster",
+            "-global_quality", "23" if quality == "draft" else "19",
+            "-pix_fmt", "yuv420p",
+        ]
+    return [
+        "-c:v", "libx264",
+        "-preset", "veryfast" if quality == "draft" else "faster",
+        "-crf", "21" if quality == "draft" else "17",
+        "-pix_fmt", "yuv420p",
+    ]
+
+
 def _overlay_u8_rgba(dst_u8, over_rgba, x, y, op=1.0):
     oh, ow = over_rgba.shape[:2]
     fh, fw = dst_u8.shape[:2]
@@ -308,12 +382,16 @@ class CinemaRenderer:
         else:
             frame = bg_frame
 
+        # Pre-compute M_1x once if camera zoom/pan active so shadows, actors & vehicle align natively!
+        M_1x = None
+        if do_cam_warp:
+            M_1x, _ = D25.perspective_plane_matrix(self.W, self.H, fx, fy, z, depth=1.0)
+
         has_veh = veh not in ("none", "", "train_cabin")
         if has_veh:
             vb = CS.draw_vehicle_layer(np.zeros((self.H, self.W, 3), np.uint8), self.W, self.H, veh, winfo, layer="back")
             vb_mask = (np.max(vb, axis=2, keepdims=True) > 0).astype(np.float32)
             if do_cam_warp:
-                M_1x, _ = D25.perspective_plane_matrix(self.W, self.H, fx, fy, z, depth=1.0)
                 vb = cv2.warpAffine(vb, M_1x, (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
                 vb_mask = cv2.warpAffine(vb_mask, M_1x, (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)[..., None]
             frame = np.clip(frame.astype(np.float32) * (1.0 - vb_mask) + vb.astype(np.float32) * vb_mask, 0, 255).astype(np.uint8)
@@ -332,25 +410,26 @@ class CinemaRenderer:
         in_car = veh in ("car_sedan", "car_suv", "auto_rickshaw", "bike", "bus")
         in_train = veh == "train_cabin" or scene_now == "train_window"
 
-        actors_layer = np.zeros((self.H, self.W, 4), dtype=np.float32)
-        shadow_att = np.ones((self.H, self.W, 3), dtype=np.float32)
-
-        def _accum_actor(lay_f):
-            al = lay_f[:, :, 3:4]
-            actors_layer[:, :, :3] = actors_layer[:, :, :3] * (1.0 - al) + lay_f[:, :, :3]
-            actors_layer[:, :, 3:4] = np.clip(actors_layer[:, :, 3:4] + al * (1.0 - actors_layer[:, :, 3:4]), 0.0, 1.0)
-
+        # Two-pass ROI compositing: draw compact ground shadows first directly onto `frame`, then actors ROI-by-ROI!
+        actor_rois = []
         for slot_i, cid in enumerate(visible_ids):
             a = self.actors[cid]
             if not a.is_vector:
                 en = resolve(active_expr if cid == active_spk else active_reacts.get(cid, "deadpan"), set(a.rgb_cache.keys()))
                 al = a.alp_cache[en]
                 rgb = a.rgb_cache[en]
-                f_layer = np.dstack([rgb.astype(np.float32)[..., ::-1] * al[..., None], al])
-                f_layer = D25.apply_rim_light_and_ao(f_layer, key_dir=(1.0 if a.cx < self.W * 0.5 else -1.0), strength=0.28)
-                f_layer = D25.warp_25d_card(f_layer, a.cx, self.H * 0.55, yaw_deg=(4.0 * math.sin(t * 1.4 + a.phase)))
-                D25.draw_ground_shadow(shadow_att, a.cx, self.H * 0.89, 135 * self.res_scale, 22 * self.res_scale, intensity=0.40)
-                _accum_actor(f_layer)
+                row_nz = np.flatnonzero(np.any(al > 0.005, axis=1))
+                col_nz = np.flatnonzero(np.any(al > 0.005, axis=0))
+                if len(row_nz) and len(col_nz):
+                    ay0, ay1 = int(row_nz[0]), int(row_nz[-1]) + 1
+                    ax0, ax1 = int(col_nz[0]), int(col_nz[-1]) + 1
+                    al_c = al[ay0:ay1, ax0:ax1]
+                    rgb_c = rgb[ay0:ay1, ax0:ax1]
+                    f_layer = np.dstack([rgb_c.astype(np.float32)[..., ::-1] * al_c[..., None], al_c])
+                    D25.apply_rim_light_and_ao(f_layer, key_dir=(1.0 if a.cx < self.W * 0.5 else -1.0), strength=0.28, inplace=True)
+                    f_layer = D25.warp_25d_card(f_layer, a.cx - ax0, self.H * 0.55 - ay0, yaw_deg=(4.0 * math.sin(t * 1.4 + a.phase)))
+                    actor_rois.append((f_layer, ax0, ay0))
+                _ground_shadow_cam(frame, a.cx, self.H * 0.89, 135 * self.res_scale, 22 * self.res_scale, 0.40, 0.0, M_cam=M_1x)
                 continue
 
             vis, wdx, wdy = self._actor_walk_offset(cid, t)
@@ -445,51 +524,41 @@ class CinemaRenderer:
                 p_prev = CR.pose_at(prev_act, t, e=0.2, facing=fac, phase=a.phase, angle=self.angles[prev_idx] or "auto")
                 pose = CR.blend_pose(p_prev, pose, _smoothstep((t - cs) / 0.24))
 
-            # Draw grounded 2.5D contact shadow on stage/room ground unless riding inside car/train
             if not in_car and not in_train:
                 lift = max(0.0, -pose.get("hip_dy", 0.0) * (th / 540.0))
                 sh_w = th * (0.28 if pose.get("sleep_mode", 0.0) > 0.5 else 0.14)
-                D25.draw_ground_shadow(shadow_att, acx, gy - 4.0 * self.res_scale, sh_w, max(6.0, th * 0.028), intensity=0.45, lift_px=lift)
+                _ground_shadow_cam(frame, acx, gy - 4.0 * self.res_scale, sh_w, max(6.0, th * 0.028), 0.45, lift, M_cam=M_1x)
 
             blink = 0.0 if ex in BLINKS_OFF else max(0.0, math.sin((t + a.phase) * 1.45) - 0.965) * 28.0
             dim = 1.0 if is_spk else 0.92
-            layer = CR.render_cinema_actor(
+            layer_roi, ax0, ay0 = CR.render_cinema_actor(
                 a.vspec, self.W, self.H, acx, gy, th, pose,
                 expr=ex, mouth_h=mh, mouth_dh=mdh, blink_m=_clamp(blink, 0.0, 1.0),
                 look_x=0.35 * fac if abs(fac) > 0.1 else 0.0, dim=dim, t=t,
                 show_chair=(not in_car and not in_train), inside_vehicle=(in_car or in_train),
-                mouth_w=mw_shape,
+                mouth_w=mw_shape, return_roi=True,
             )
-            _accum_actor(layer)
+            actor_rois.append((layer_roi, ax0, ay0))
 
-        fg_prop = world.foreground_layer(t) if (not in_car and not in_train) else None
-        # Apply 1.0x camera warp onto shadows + actors + vehicle front, plus 1.14x depth warp onto foreground room props!
-        if do_cam_warp:
-            M_1x, _ = D25.perspective_plane_matrix(self.W, self.H, fx, fy, z, depth=1.0)
-            shadow_att = cv2.warpAffine(shadow_att, M_1x, (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=(1.0, 1.0, 1.0))
-            actors_layer = cv2.warpAffine(actors_layer, M_1x, (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=(0, 0, 0, 0))
-            frame = np.clip(frame.astype(np.float32) * shadow_att, 0, 255).astype(np.uint8)
-            _overlay_rgba_f32(frame, actors_layer)
-            if fg_prop is not None:
-                fg_f = fg_prop.astype(np.float32)
-                fg_f[:, :, 3] /= 255.0
+        for layer_roi, ax0, ay0 in actor_rois:
+            _overlay_roi_cam(frame, layer_roi, ax0, ay0, M_1x)
+
+        fg_roi = world.foreground_roi(t) if (not in_car and not in_train) else None
+        if fg_roi is not None:
+            fg_f, fx0, fy0 = fg_roi
+            M_fg = None
+            if do_cam_warp:
                 M_fg, _ = D25.perspective_plane_matrix(self.W, self.H, fx, fy, z, depth=1.14)
-                fg_w = cv2.warpAffine(fg_f, M_fg, (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=(0, 0, 0, 0))
-                _overlay_rgba_f32(frame, fg_w)
-            if has_veh:
+            _overlay_roi_cam(frame, fg_f, fx0, fy0, M_fg)
+
+        if has_veh:
+            if do_cam_warp:
                 vf = CS.draw_vehicle_layer(np.zeros((self.H, self.W, 3), np.uint8), self.W, self.H, veh, winfo, layer="front")
                 vf_mask = (np.max(vf, axis=2, keepdims=True) > 0).astype(np.float32)
                 vf = cv2.warpAffine(vf, M_1x, (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)
                 vf_mask = cv2.warpAffine(vf_mask, M_1x, (self.W, self.H), flags=cv2.INTER_LINEAR, borderValue=0)[..., None]
                 frame = np.clip(frame.astype(np.float32) * (1.0 - vf_mask) + vf.astype(np.float32) * vf_mask, 0, 255).astype(np.uint8)
-        else:
-            frame = np.clip(frame.astype(np.float32) * shadow_att, 0, 255).astype(np.uint8)
-            _overlay_rgba_f32(frame, actors_layer)
-            if fg_prop is not None:
-                fg_f = fg_prop.astype(np.float32)
-                fg_f[:, :, 3] /= 255.0
-                _overlay_rgba_f32(frame, fg_f)
-            if has_veh:
+            else:
                 frame = CS.draw_vehicle_layer(frame, self.W, self.H, veh, winfo, layer="front")
 
         # World foreground fx (train window frame / rain streaks / speed lines)
@@ -528,10 +597,12 @@ def _init_cinema(spec):
 def _encode_cinema_segment(job):
     _k, f0, f1, out_mp4, ff = job
     w, h, fps = _CR.W, _CR.H, _CR.fps
+    qual = _CR.spec.get("quality", "hd")
+    enc_args = _cinema_encoder_args(ff, qual)
     cmd = [
         ff, "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "bgr24",
         "-s", f"{w}x{h}", "-r", str(fps), "-i", "-",
-        "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p", out_mp4,
+        *enc_args, out_mp4,
     ]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     try:
@@ -632,14 +703,16 @@ def render_cinema_video(
             "cinema_cam": cinema_cam, "face_each_other": face_each_other,
             "scene": scene, "world_motion": world_motion, "vehicle": vehicle, "weather": weather, "bg_speed": bg_speed,
             "watermark_pos": watermark_pos, "watermark_opacity": watermark_opacity,
+            "quality": quality,
         }
 
-        seg_len = max(60, fps * 3)
+        if workers is None:
+            workers = max(1, min(4, (os.cpu_count() or 2) // 2))
+        max_seg = max(60, fps * 3)
+        seg_len = max(18, min(max_seg, (n_frames_total + workers - 1) // max(1, workers))) if workers > 1 else max_seg
         ff = A.ffmpeg_exe()
         jobs = [(k, f0, min(n_frames_total, f0 + seg_len), os.path.join(tmp, f"seg_{k:04d}.mp4"), ff)
                 for k, f0 in enumerate(range(0, n_frames_total, seg_len))]
-        if workers is None:
-            workers = max(1, min(4, (os.cpu_count() or 2) // 2))
         done = 0
         if workers == 1:
             _init_cinema(spec)

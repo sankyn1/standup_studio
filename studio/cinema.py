@@ -391,7 +391,7 @@ def render_cinema_movie(project, out_path, *, draft=False, workers=None, progres
                 scene_mp4s.append(cached_mp4)
                 continue
 
-            tail = 1.6 if idx == n_scenes - 1 else 0.45
+            tail = 1.6 if idx == n_scenes - 1 else 0.28
             end_text = (project.get("end_text") or "") if idx == n_scenes - 1 else ""
 
             def _sc_prog(frac, msg=""):

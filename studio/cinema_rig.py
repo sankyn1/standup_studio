@@ -643,8 +643,12 @@ def _draw_head_and_face(bgr, al, char_spec, neck, pose, expr, mouth_h, mouth_dh,
 
 def render_cinema_actor(char_spec, canvas_w, canvas_h, cx, ground_y, target_h, pose,
                         expr="deadpan", mouth_h=0.0, mouth_dh=0.0, blink_m=0.0, look_x=0.0, dim=1.0,
-                        t=0.0, show_chair=True, inside_vehicle=False, mouth_w=0.0):
-    """Render an ultra-crisp 2x supersampled cel-shaded 2D vector actor onto `(canvas_h, canvas_w, 4)`."""
+                        t=0.0, show_chair=True, inside_vehicle=False, mouth_w=0.0, return_roi=False):
+    """Render an ultra-crisp 2x supersampled cel-shaded 2D vector actor onto `(canvas_h, canvas_w, 4)`.
+
+    When `return_roi=True`, returns `(actor_f32, x0, y0)` tightly cropped to the visible actor box
+    instead of allocating a full-frame canvas.
+    """
     SS = 2  # 2x vector oversampling -> silky Lanczos/area anti-aliasing!
     bw = min(canvas_w, max(64, int(round(target_h * 1.55))))
     bh = min(canvas_h, max(64, int(round(target_h * 1.38))))
@@ -786,18 +790,39 @@ def render_cinema_actor(char_spec, canvas_w, canvas_h, cx, ground_y, target_h, p
             cv2.circle(bgr, (dx, dy), dr, (206, 212, 222), -1, cv2.LINE_AA)
             cv2.circle(al, (dx, dy), dr, int(145 * (1.0 - ph_d)), -1, cv2.LINE_AA)
 
-    # Downsample 2x supersampled premultiplied actor buffer into tight canvas slice via INTER_AREA!
-    al_s = (al.astype(np.float32) / 255.0)
-    pre_s = bgr.astype(np.float32) * (dim * al_s[..., None])
-    pre_1x = cv2.resize(pre_s, (bw, bh), interpolation=cv2.INTER_AREA)
-    al_1x = np.clip(cv2.resize(al_s, (bw, bh), interpolation=cv2.INTER_AREA), 0.0, 1.0)
-    actor_1x = D25.apply_rim_light_and_ao(np.dstack([pre_1x, al_1x]), key_dir=(1.0 if yaw <= 0 else -1.0), strength=0.32)
+    # Crop tightly around drawn actor at 2x uint8, downsample via fast SIMD uint8 INTER_AREA, then rim-light!
+    rx, ry, rw_bb, rh_bb = cv2.boundingRect(al)
+    if rw_bb <= 0 or rh_bb <= 0:
+        if return_roi:
+            return np.zeros((1, 1, 4), dtype=np.float32), 0, 0
+        return np.zeros((canvas_h, canvas_w, 4), dtype=np.float32)
+
+    pad = 4
+    sx0 = max(0, (rx - pad) & ~1)
+    sy0 = max(0, (ry - pad) & ~1)
+    sx1 = min(rw_s, ((rx + rw_bb + pad + 1) & ~1))
+    sy1 = min(rh_s, ((ry + rh_bb + pad + 1) & ~1))
+    tw = max(1, (sx1 - sx0) // SS)
+    th = max(1, (sy1 - sy0) // SS)
+
+    bgr_1x = cv2.resize(bgr[sy0:sy1, sx0:sx1], (tw, th), interpolation=cv2.INTER_AREA)
+    al_1x_u8 = cv2.resize(al[sy0:sy1, sx0:sx1], (tw, th), interpolation=cv2.INTER_AREA)
+    al_1x = np.clip(al_1x_u8.astype(np.float32) * (1.0 / 255.0), 0.0, 1.0)
+    pre_1x = bgr_1x.astype(np.float32) * (dim * al_1x[..., None])
+    actor_1x = np.empty((th, tw, 4), dtype=np.float32)
+    actor_1x[:, :, :3] = pre_1x
+    actor_1x[:, :, 3] = al_1x
+    D25.apply_rim_light_and_ao(actor_1x, key_dir=(1.0 if yaw <= 0 else -1.0), strength=0.32, inplace=True)
+
+    abs_x0 = box_x0 + sx0 // SS
+    abs_y0 = box_y0 + sy0 // SS
+    if return_roi:
+        return actor_1x, abs_x0, abs_y0
 
     out = np.zeros((canvas_h, canvas_w, 4), dtype=np.float32)
-    x0, y0 = max(0, box_x0), max(0, box_y0)
-    x1, y1 = min(canvas_w, box_x0 + bw), min(canvas_h, box_y0 + bh)
+    x0, y0 = max(0, abs_x0), max(0, abs_y0)
+    x1, y1 = min(canvas_w, abs_x0 + tw), min(canvas_h, abs_y0 + th)
     if x1 > x0 and y1 > y0:
-        sx0, sy0 = x0 - box_x0, y0 - box_y0
-        sx1, sy1 = sx0 + (x1 - x0), sy0 + (y1 - y0)
-        out[y0:y1, x0:x1] = actor_1x[sy0:sy1, sx0:sx1]
+        cx0, cy0 = x0 - abs_x0, y0 - abs_y0
+        out[y0:y1, x0:x1] = actor_1x[cy0:cy0 + (y1 - y0), cx0:cx0 + (x1 - x0)]
     return out

@@ -36,12 +36,15 @@ class VoxcpmConsistencyAndOptimizationTests(unittest.TestCase):
         self.tmp = tempfile.mkdtemp(prefix="vox_cons_")
         self._orig_cfg = VOX.VOXCPM_CFG_PATH
         self._orig_ref = VOX.VOXCPM_REF_DIR
+        self._orig_tts_cache = tts.TTS_CACHE_DIR
         VOX.VOXCPM_CFG_PATH = os.path.join(self.tmp, "voxcpm_config.json")
         VOX.VOXCPM_REF_DIR = os.path.join(self.tmp, "voxcpm_refs")
+        tts.TTS_CACHE_DIR = os.path.join(self.tmp, "tts_cache")
 
     def tearDown(self):
         VOX.VOXCPM_CFG_PATH = self._orig_cfg
         VOX.VOXCPM_REF_DIR = self._orig_ref
+        tts.TTS_CACHE_DIR = self._orig_tts_cache
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_emotion_tags_separated_from_spoken_text(self):
@@ -149,6 +152,72 @@ class VoxcpmConsistencyAndOptimizationTests(unittest.TestCase):
         emo, clean = VSRV._strip_tags_and_emotion("[angry] अब तो हद हो गई!")
         self.assertEqual(emo, "angry")
         self.assertEqual(clean, "अब तो हद हो गई!")
+
+    def test_module2_tts_disk_cache_and_partial_edit_anchor_reuse(self):
+        self.assertLessEqual(tts.LEAD_IN, 0.05)
+        self.assertLessEqual(tts.GAPS["turn"], 0.20)
+        self.assertGreater(tts.GAPS["pause"], tts.GAPS["turn"])
+
+        received = []
+        wav_reply = _wav_bytes(sr=48000, secs=0.85)
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                if self.path == "/health":
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(b'{"status":"ok","sample_rate":48000}')
+
+            def do_POST(self):
+                ln = int(self.headers.get("Content-Length", "0"))
+                received.append(json.loads(self.rfile.read(ln).decode("utf-8")))
+                self.send_response(200)
+                self.send_header("Content-Type", "audio/wav")
+                self.end_headers()
+                self.wfile.write(wav_reply)
+
+        srv = socketserver.TCPServer(("127.0.0.1", 0), Handler)
+        port = srv.server_address[1]
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            VOX.save_voxcpm_config(url=f"http://127.0.0.1:{port}", model="openbmb/VoxCPM2", steps=6)
+            _, spk1 = tts.speaker("voxcpm:default", "normal")
+            a1 = spk1("Line one sets the anchor.", emotion="deadpan")
+            a2 = spk1("Line two original joke.", emotion="smug")
+            a3 = spk1("Line three punchline.", emotion="laugh")
+            self.assertEqual(len(received), 3)
+            self.assertIn("prompt_wav_b64", received[1])
+
+            # Partial edit in fresh speaker instance: Line 1 & 3 hit cache, ONLY edited Line 2 calls server
+            # AND still carries prompt_wav_b64 anchored from cached Line 1!
+            received.clear()
+            hits_before = tts._CACHE_STATS["hits"]
+            _, spk2 = tts.speaker("voxcpm:default", "normal")
+            b1 = spk2("Line one sets the anchor.", emotion="deadpan")
+            b2 = spk2("Line two edited joke!", emotion="smug")
+            b3 = spk2("Line three punchline.", emotion="laugh")
+            self.assertEqual(len(received), 1)
+            self.assertEqual(received[0]["text"], "Line two edited joke!")
+            self.assertIn("prompt_wav_b64", received[0])
+            self.assertTrue(np.array_equal(a1, b1))
+            self.assertTrue(np.array_equal(a3, b3))
+            self.assertGreaterEqual(tts._CACHE_STATS["hits"], hits_before + 2)
+            self.assertGreater(len(b2), 0)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+        # Verify deterministic Kokoro line caching when model is installed locally
+        if tts.is_ready("kokoro:am_adam"):
+            _, kspk = tts.speaker("kokoro:am_adam", "normal")
+            h0 = tts._CACHE_STATS["hits"]
+            k1 = kspk("Short quick cache verification test.")
+            k2 = kspk("Short quick cache verification test.")
+            self.assertTrue(np.array_equal(k1, k2))
+            self.assertGreater(tts._CACHE_STATS["hits"], h0)
 
 
 if __name__ == "__main__":

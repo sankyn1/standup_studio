@@ -58,27 +58,36 @@ def warp_25d_card(layer_f32, cx, cy, yaw_deg=0.0, pitch_deg=0.0, head_shift_px=0
     return out
 
 
-def apply_rim_light_and_ao(layer_f32, key_dir=1.0, rim_bgr=(255, 224, 185), cool_bgr=(140, 175, 230), strength=0.30):
+def apply_rim_light_and_ao(layer_f32, key_dir=1.0, rim_bgr=(255, 224, 185), cool_bgr=(140, 175, 230), strength=0.30, inplace=False):
     """Add crisp directional 2.5D rim-lighting + subtle shadow falloff directly from alpha contour."""
     if strength <= 0.01:
         return layer_f32
-    al = layer_f32[:, :, 3]
-    # Directional surface gradient highlights edge facing `key_dir` (+1 = right-lit, -1 = left-lit)
-    gx = np.zeros_like(al)
+    al_full = layer_f32[:, :, 3]
+    row_nz = np.flatnonzero(np.any(al_full > 0.005, axis=1))
+    if not len(row_nz):
+        return layer_f32
+    col_nz = np.flatnonzero(np.any(al_full > 0.005, axis=0))
     step = max(2, int(round(layer_f32.shape[1] * 0.0045)))
-    gx[:, step:] = al[:, step:] - al[:, :-step]
+    y0, y1 = int(row_nz[0]), int(row_nz[-1]) + 1
+    x0 = max(0, int(col_nz[0]) - step)
+    x1 = min(layer_f32.shape[1], int(col_nz[-1]) + 1 + step)
+
+    out = layer_f32 if inplace else layer_f32.copy()
+    al = al_full[y0:y1, x0:x1]
+    gx = np.zeros_like(al)
+    if al.shape[1] > step:
+        gx[:, step:] = al[:, step:] - al[:, :-step]
     gx *= float(key_dir)
 
     rim = np.clip(-gx * 2.2, 0.0, 1.0) * al
     cool = np.clip(gx * 1.4, 0.0, 0.45) * al
+    al_str = (strength * al)[..., None]
 
-    out = layer_f32.copy()
-    rgb = out[:, :, :3]
+    rgb = out[y0:y1, x0:x1, :3]
     rim_c = np.array(rim_bgr, dtype=np.float32)
-    cool_c = np.array(cool_bgr, dtype=np.float32)
-    # Apply rim boost and subtle cool opposite-rim accent inside premultiplied alpha bounds
-    rgb += (rim[..., None] * rim_c + cool[..., None] * cool_c * 0.35) * (strength * al[..., None])
-    out[:, :, :3] = np.clip(rgb, 0.0, 255.0)
+    cool_c = np.array(cool_bgr, dtype=np.float32) * 0.35
+    rgb += (rim[..., None] * rim_c + cool[..., None] * cool_c) * al_str
+    np.clip(rgb, 0.0, 255.0, out=rgb)
     return out
 
 

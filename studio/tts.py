@@ -1,11 +1,16 @@
 """Read a script aloud with a local Piper, Kokoro-82M, or VoxCPM voice."""
 import atexit, hashlib, os, re, shutil, tempfile, urllib.request, wave
+import json
 from pathlib import Path
 
 import numpy as np
 
-from .config import VOICE_DIR
+from .config import TTS_CACHE_DIR as _DEFAULT_TTS_CACHE_DIR, VOICE_DIR
 from . import voxcpm_bridge as VOXCPM
+
+TTS_CACHE_DIR = _DEFAULT_TTS_CACHE_DIR
+_TTS_CACHE_MAX_FILES = 1500
+_CACHE_STATS = {"hits": 0, "misses": 0}
 
 _TEMP_ANCHOR_FILES: list[str] = []
 
@@ -62,10 +67,10 @@ _KOKORO_ASSETS = {
 }
 _KOKORO_SR = 24000
 
-LEAD_IN = 0.15
-GAPS = {"pause": 0.8, "para": 0.6, "turn": 0.32}
-ENDINGS = ((("...", "…"), 0.55), ((".", "!", "?", "।"), 0.35), (("—",), 0.25), ((",", ";", ":"), 0.12))
-SILENT_LINE = 0.4
+LEAD_IN = 0.04
+GAPS = {"pause": 0.55, "para": 0.40, "turn": 0.18}
+ENDINGS = ((("...", "…"), 0.38), ((".", "!", "?", "।"), 0.22), (("—",), 0.16), ((",", ";", ":"), 0.08))
+SILENT_LINE = 0.30
 
 _loaded = {}
 _kokoro = None
@@ -144,6 +149,97 @@ def _download_kokoro():
         raise ValueError(f"Could not download Kokoro-82M model (~115 MB, needed once). Check the internet. ({e})")
 
 
+_ref_hash_cache: dict[tuple[str, float, int], str] = {}
+
+
+def _file_sig(path):
+    if not path or not os.path.isfile(path):
+        return ""
+    try:
+        st = os.stat(path)
+        meta_k = (path, st.st_mtime, st.st_size)
+        if meta_k in _ref_hash_cache:
+            return _ref_hash_cache[meta_k]
+        with open(path, "rb") as f:
+            h = hashlib.sha256(f.read()).hexdigest()[:16]
+        _ref_hash_cache[meta_k] = h
+        return h
+    except OSError:
+        return ""
+
+
+def _cache_enabled():
+    return os.environ.get("STANDUP_TTS_CACHE", "1") != "0" and bool(TTS_CACHE_DIR)
+
+
+def _tts_cache_path(engine, voice_id, speed, text, extra=None):
+    payload = {
+        "v": 1,
+        "engine": engine,
+        "voice": voice_id,
+        "speed": speed,
+        "text": text,
+        "extra": extra or {},
+    }
+    key = hashlib.sha256(json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:24]
+    return os.path.join(TTS_CACHE_DIR, f"{engine}_{key}.wav")
+
+
+def _cache_read(path, expected_rate):
+    if not os.path.isfile(path):
+        return None
+    try:
+        with wave.open(path, "rb") as w:
+            if w.getframerate() != expected_rate or w.getnchannels() != 1 or w.getsampwidth() != 2:
+                return None
+            pcm = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").copy()
+        os.utime(path, None)
+        _CACHE_STATS["hits"] += 1
+        return pcm
+    except Exception:
+        return None
+
+
+def _cache_write(path, rate, samples):
+    if samples is None or not len(samples):
+        return
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        fd, part = tempfile.mkstemp(prefix="ttsc_", suffix=".wav", dir=os.path.dirname(path))
+        os.close(fd)
+        with wave.open(part, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(int(rate))
+            w.writeframes(samples.astype("<i2").tobytes())
+        os.replace(part, path)
+        _CACHE_STATS["misses"] += 1
+        _prune_tts_cache()
+    except OSError:
+        pass
+
+
+def _prune_tts_cache():
+    if not TTS_CACHE_DIR or not os.path.isdir(TTS_CACHE_DIR):
+        return
+    try:
+        files = [
+            (os.path.getmtime(os.path.join(TTS_CACHE_DIR, f)), os.path.join(TTS_CACHE_DIR, f))
+            for f in os.listdir(TTS_CACHE_DIR)
+            if f.endswith(".wav")
+        ]
+        if len(files) <= _TTS_CACHE_MAX_FILES:
+            return
+        files.sort()
+        for _, p in files[: len(files) - _TTS_CACHE_MAX_FILES]:
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+    except OSError:
+        pass
+
+
 def _kokoro_speaker(meta, speed):
     global _kokoro
     try:
@@ -161,10 +257,18 @@ def _kokoro_speaker(meta, speed):
     def speak(text):
         if not any(c.isalnum() for c in text):
             return np.zeros(0, dtype=np.int16)
+        cpath = _tts_cache_path("kokoro", meta["id"], speed, text) if _cache_enabled() else None
+        if cpath:
+            cached = _cache_read(cpath, _KOKORO_SR)
+            if cached is not None:
+                return cached
         samples, _ = _kokoro.create(text, voice=k_voice, speed=k_speed, lang=k_lang)
         if not len(samples):
             return np.zeros(0, dtype=np.int16)
-        return np.clip(np.asarray(samples, dtype=np.float32) * 32767.0, -32767, 32767).astype(np.int16)
+        out = np.clip(np.asarray(samples, dtype=np.float32) * 32767.0, -32767, 32767).astype(np.int16)
+        if cpath:
+            _cache_write(cpath, _KOKORO_SR, out)
+        return out
 
     return _KOKORO_SR, speak
 
@@ -182,16 +286,29 @@ def _voxcpm_speaker(meta, speed):
         clean = _spoken(text)
         if not any(c.isalnum() for c in clean):
             return np.zeros(0, dtype=np.int16)
-        sr, pcm = VOXCPM.voxcpm_synthesize(
-            clean,
-            meta,
-            speed_scale=spd,
-            emotion=emotion,
-            seed=session_seed,
-            ref_wav_override=anchor_state["ref_wav"],
-        )
-        out = resample_int16(pcm, sr, probe_rate) if sr != probe_rate else pcm
-        # Auto-anchor zero-shot built-in voices on first non-trivial chunk so speaker identity stays locked
+        extra = {
+            "url": cfg.get("url", ""),
+            "model": cfg.get("model", ""),
+            "steps": cfg.get("steps", 6),
+            "emotion": emotion or "",
+            "seed": session_seed,
+            "ref": _file_sig(anchor_state["ref_wav"]),
+        }
+        cpath = _tts_cache_path("voxcpm", meta["id"], speed, clean, extra=extra) if _cache_enabled() else None
+        out = _cache_read(cpath, probe_rate) if cpath else None
+        if out is None:
+            sr, pcm = VOXCPM.voxcpm_synthesize(
+                clean,
+                meta,
+                speed_scale=spd,
+                emotion=emotion,
+                seed=session_seed,
+                ref_wav_override=anchor_state["ref_wav"],
+            )
+            out = resample_int16(pcm, sr, probe_rate) if sr != probe_rate else pcm
+            if cpath:
+                _cache_write(cpath, probe_rate, out)
+        # Auto-anchor zero-shot built-in voices on first non-trivial chunk (even on cache hit!)
         if not anchor_state["ref_wav"] and len(out) >= int(probe_rate * 0.65):
             try:
                 fd, tmp_anchor = tempfile.mkstemp(prefix="vox_anchor_", suffix=".wav")
@@ -235,8 +352,18 @@ def speaker(voice_id, speed="normal"):
     settings = SynthesisConfig(length_scale=voice.config.length_scale * SPEEDS[speed])
 
     def speak(text):
+        if not any(c.isalnum() for c in text):
+            return np.zeros(0, dtype=np.int16)
+        cpath = _tts_cache_path("piper", voice_id, speed, text) if _cache_enabled() else None
+        if cpath:
+            cached = _cache_read(cpath, voice.config.sample_rate)
+            if cached is not None:
+                return cached
         parts = [c.audio_int16_array for c in voice.synthesize(text, settings)]
-        return np.concatenate(parts) if parts else np.zeros(0, dtype=np.int16)
+        out = np.concatenate(parts) if parts else np.zeros(0, dtype=np.int16)
+        if cpath:
+            _cache_write(cpath, voice.config.sample_rate, out)
+        return out
 
     return voice.config.sample_rate, speak
 
